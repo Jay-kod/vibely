@@ -1,0 +1,15 @@
+.git
+.idea
+.vscode
+node_modules
+vendor
+.env
+public/build
+public/hot
+public/storage
+storage/app/public/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/testing/*
+storage/framework/views/*
+storage/logs/*

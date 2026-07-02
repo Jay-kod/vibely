@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: songcard-app
+    container_name: songcard_app
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/var/www/html
+      # These two anonymous volumes prevent the host's empty or incompatible 
+      # node_modules and vendor directories from overriding the container's.
+      - /var/www/html/vendor
+      - /var/www/html/node_modules
+    depends_on:
+      - db
+      - redis
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: songcard
+      DB_USERNAME: root
+      DB_PASSWORD: rootpassword
+      REDIS_HOST: redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: songcard_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  db:
+    image: mysql:8.0
+    container_name: songcard_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: songcard
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+
+volumes:
+  dbdata:

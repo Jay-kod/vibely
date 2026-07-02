@@ -1,0 +1,1 @@
+<?php require __DIR__."/vendor/autoload.php"; $app = require_once __DIR__."/bootstrap/app.php"; $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class); $kernel->bootstrap(); $html = Illuminate\Support\Facades\Http::get("https://open.spotify.com/track/1BxfuPKGuaTgP7aM0Bbdwr")->body(); preg_match("/\"playcount\":\"(\d+)\"/i", $html, $matches); dump($matches);
