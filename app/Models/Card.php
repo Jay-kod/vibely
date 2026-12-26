@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class Card extends Model
 {
@@ -16,6 +17,7 @@ class Card extends Model
         'artist',
         'album',
         'album_art_url',
+        'album_art_path',
         'release_year',
         'genre',
         'duration',
@@ -52,5 +54,12 @@ class Card extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function getAlbumArtUrlAttribute(?string $value): ?string
+    {
+        $path = $this->attributes['album_art_path'] ?? null;
+
+        return $path ? Storage::disk('public')->url($path) : $value;
     }
 }

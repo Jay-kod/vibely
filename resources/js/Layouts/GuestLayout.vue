@@ -11,7 +11,7 @@ import { Link } from '@inertiajs/vue3';
             <div class="mb-10 max-w-md w-full mx-auto">
                 <Link href="/" class="flex items-center gap-2 mb-10">
                     <ApplicationLogo class="h-10 w-10 text-brand" />
-                    <span class="font-black text-2xl tracking-tight text-white">SongCard</span>
+                    <span class="font-black text-2xl tracking-tight text-white">Vibely</span>
                 </Link>
                 <slot />
             </div>
@@ -24,11 +24,11 @@ import { Link } from '@inertiajs/vue3';
             
             <div class="relative z-10 w-full max-w-lg">
                 <h2 class="text-4xl font-black text-white mb-4 tracking-tight">Turn tracks into viral content.</h2>
-                <p class="text-gray-400 mb-10 text-lg leading-relaxed">Join thousands of curators, DJs, and fans who use SongCard to share beautiful, data-rich music posts.</p>
+                <p class="text-gray-400 mb-10 text-lg leading-relaxed">Discover music, build SongCards, and coordinate Spotify playlists in one cohesive workspace.</p>
                 
-                <!-- Mock Dashboard / Card UI -->
+                <!-- Dashboard preview -->
                 <div class="bg-forest-dark border border-forest-border rounded-2xl shadow-2xl overflow-hidden relative group">
-                    <!-- Title bar mock -->
+                    <!-- Preview title bar -->
                     <div class="flex gap-2 p-4 border-b border-forest-border bg-forest-card/50">
                         <div class="w-3 h-3 rounded-full bg-red-500/50"></div>
                         <div class="w-3 h-3 rounded-full bg-yellow-500/50"></div>
@@ -52,19 +52,6 @@ import { Link } from '@inertiajs/vue3';
                 </div>
             </div>
             
-            <!-- Bottom stats -->
-            <div class="absolute bottom-0 left-0 w-full p-8 border-t border-forest-border/50 bg-forest-card/80 backdrop-blur-sm z-20">
-                <div class="flex justify-between items-center max-w-lg mx-auto w-full">
-                    <div class="text-gray-400 text-sm">
-                        Trusted by <span class="text-white font-bold">10,000+</span> creators
-                    </div>
-                    <div class="flex">
-                        <div class="w-8 h-8 rounded-full bg-gray-800 border-2 border-forest-card z-30 relative overflow-hidden"><div class="absolute inset-0 bg-brand opacity-30"></div></div>
-                        <div class="w-8 h-8 rounded-full bg-gray-700 border-2 border-forest-card -ml-3 z-20 relative overflow-hidden"><div class="absolute inset-0 bg-blue-500 opacity-30"></div></div>
-                        <div class="w-8 h-8 rounded-full bg-gray-600 border-2 border-forest-card -ml-3 z-10 relative overflow-hidden"><div class="absolute inset-0 bg-purple-500 opacity-30"></div></div>
-                    </div>
-                </div>
-            </div>
         </div>
 
     </div>

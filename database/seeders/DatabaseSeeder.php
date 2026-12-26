@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\SystemSetting;
-use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -13,29 +12,22 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Create the Super Admin account
-        User::updateOrCreate(
-            ['email' => 'admin@songcard.io'],
-            [
-                'name' => 'Free_Guy',
-                'password' => bcrypt('SongCard@2026'),
-                'role' => 'super_admin',
-                'plan' => 'premium',
-                'email_verified_at' => now(),
-            ]
-        );
-
         // Seed default system settings
         $defaults = [
             'free_daily_card_limit' => '10',
             'maintenance_mode' => 'false',
-            'ai_model' => 'claude-sonnet-4-20250514',
+            'ai_primary_provider' => 'gemini',
+            'ai_fallback_provider' => 'openai',
             'watermark_enabled' => 'true',
-            'watermark_text' => 'SongCard',
+            'watermark_text' => 'Vibely',
         ];
 
         foreach ($defaults as $key => $value) {
             SystemSetting::updateOrCreate(['key' => $key], ['value' => $value]);
+        }
+
+        if (app()->environment('local') && config('demo.enabled')) {
+            $this->call(DemoAccountsSeeder::class);
         }
     }
 }

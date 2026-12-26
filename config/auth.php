@@ -101,6 +101,13 @@ return [
         ],
     ],
 
+    'verification' => [
+        'expire' => env('AUTH_VERIFICATION_EXPIRE', 60),
+        'otp_expire' => env('AUTH_VERIFICATION_OTP_EXPIRE', 10),
+        'otp_resend_cooldown' => env('AUTH_VERIFICATION_OTP_RESEND_COOLDOWN', 30),
+        'otp_max_attempts' => 5,
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Password Confirmation Timeout

@@ -21,54 +21,50 @@ const submit = () => {
     <Head title="Contact Us" />
 
     <PublicLayout>
-        <div class="max-w-xl mx-auto py-12 px-6">
-            <h1 class="text-3xl font-black text-gray-900 text-center mb-2">Get in Touch</h1>
-            <p class="text-center text-gray-500 mb-8">Have a question or found a bug? Let us know!</p>
+        <div class="max-w-xl mx-auto py-16 px-6">
+            <h1 class="text-4xl font-black text-[var(--vibely-text)] text-center mb-2">Get in Touch</h1>
+            <p class="text-center text-[var(--vibely-text-muted)] mb-8">Send a support request. It will appear in the Vibely support queue.</p>
 
-            <div v-if="$page.props.flash?.success" class="bg-green-50 border border-green-200 text-green-700 p-4 rounded-xl mb-6 font-medium">
-                ✅ {{ $page.props.flash.success }}
-            </div>
-
-            <form @submit.prevent="submit" class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+            <form @submit.prevent="submit" class="vibely-panel p-6 sm:p-8 space-y-6">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                    <label class="block text-sm font-medium text-[var(--vibely-text)] mb-1">Name</label>
                     <input 
                         type="text" 
                         v-model="form.name" 
-                        class="w-full border-gray-300 focus:border-brand focus:ring-brand rounded-xl"
+                        class="w-full rounded-xl border-[var(--vibely-border)] bg-[var(--vibely-surface)] text-[var(--vibely-text)] focus:border-[var(--vibely-primary)] focus:ring-[var(--vibely-primary)]"
                         required
                     >
                     <InputError class="mt-2" :message="form.errors.name" />
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <label class="block text-sm font-medium text-[var(--vibely-text)] mb-1">Email</label>
                     <input 
                         type="email" 
                         v-model="form.email" 
-                        class="w-full border-gray-300 focus:border-brand focus:ring-brand rounded-xl"
+                        class="w-full rounded-xl border-[var(--vibely-border)] bg-[var(--vibely-surface)] text-[var(--vibely-text)] focus:border-[var(--vibely-primary)] focus:ring-[var(--vibely-primary)]"
                         required
                     >
                     <InputError class="mt-2" :message="form.errors.email" />
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                    <label class="block text-sm font-medium text-[var(--vibely-text)] mb-1">Subject</label>
                     <input 
                         type="text" 
                         v-model="form.subject" 
-                        class="w-full border-gray-300 focus:border-brand focus:ring-brand rounded-xl"
+                        class="w-full rounded-xl border-[var(--vibely-border)] bg-[var(--vibely-surface)] text-[var(--vibely-text)] focus:border-[var(--vibely-primary)] focus:ring-[var(--vibely-primary)]"
                         required
                     >
                     <InputError class="mt-2" :message="form.errors.subject" />
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Message</label>
+                    <label class="block text-sm font-medium text-[var(--vibely-text)] mb-1">Message</label>
                     <textarea 
                         v-model="form.message" 
                         rows="5"
-                        class="w-full border-gray-300 focus:border-brand focus:ring-brand rounded-xl resize-none"
+                        class="w-full rounded-xl border-[var(--vibely-border)] bg-[var(--vibely-surface)] text-[var(--vibely-text)] resize-none focus:border-[var(--vibely-primary)] focus:ring-[var(--vibely-primary)]"
                         required
                     ></textarea>
                     <InputError class="mt-2" :message="form.errors.message" />
@@ -77,7 +73,7 @@ const submit = () => {
                 <button 
                     type="submit" 
                     :disabled="form.processing"
-                    class="w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 rounded-xl transition-colors disabled:opacity-50"
+                    class="vibely-primary-button w-full py-3 disabled:opacity-50"
                 >
                     {{ form.processing ? 'Sending...' : 'Send Message' }}
                 </button>

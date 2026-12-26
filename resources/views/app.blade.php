@@ -3,6 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
@@ -14,6 +15,13 @@
         @routes
         @vite(['resources/js/app.js', "resources/js/Pages/{$page['component']}.vue"])
         @inertiaHead
+        <script>
+            (function () {
+                var theme = localStorage.getItem('theme');
+                if (theme === 'light') document.documentElement.classList.remove('dark');
+                else document.documentElement.classList.add('dark');
+            })();
+        </script>
     </head>
     <body class="font-sans antialiased">
         @inertia

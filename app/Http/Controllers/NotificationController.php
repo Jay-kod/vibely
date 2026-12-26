@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Notifications\NewUserRegisteredNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -11,8 +12,12 @@ class NotificationController extends Controller
 {
     public function userIndex(Request $request): Response
     {
+        $notifications = $request->user()->notifications()
+            ->where('type', '!=', NewUserRegisteredNotification::class)
+            ->paginate(20);
+
         return Inertia::render('User/Notifications', [
-            'notifications' => $request->user()->notifications()->paginate(20),
+            'notifications' => $notifications,
         ]);
     }
 

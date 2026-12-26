@@ -77,8 +77,8 @@
 | **Frontend**  | Vue 3, Inertia.js 2, Tailwind CSS 3, Vite 7                  |
 | **State**     | Pinia (Vue stores)                                            |
 | **Database**  | MySQL 8 (Docker) / SQLite (local dev)                         |
-| **Queue**     | Laravel Queue (database driver)                               |
-| **Cache**     | Database-backed cache                                         |
+| **Queue**     | Redis in Docker; configurable Laravel queue locally           |
+| **Cache**     | Redis in Docker; configurable Laravel cache locally            |
 | **AI/ML**     | OpenAI API (captions), Spleeter (stem separation)             |
 | **Tooling**   | Docker & Docker Compose, Ziggy (named routes), VueUse         |
 | **Libraries** | html2canvas, canvas-confetti, Day.js, Lodash, FFmpeg (WASM)   |
@@ -120,9 +120,21 @@ touch database/database.sqlite
 # 6. Run migrations
 php artisan migrate
 
-# 7. Build frontend assets
+# 7. Seed local demo accounts and default settings
+php artisan db:seed
+
+# 8. Build frontend assets
 npm run build
 ```
+
+For local development (`APP_ENV=local`), `php artisan db:seed` creates these demo accounts:
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `demo.admin@vibely.test` | `VibelyDemoAdmin!2026` |
+| User | `demo.user@vibely.test` | `VibelyDemoUser!2026` |
+
+The credentials are shown on their respective login pages only in the local environment. The demo seeder refuses to run outside `APP_ENV=local`; do not use demo credentials for real accounts.
 
 ### Running the Dev Server
 
@@ -138,28 +150,35 @@ composer dev
 
 Then open **[http://localhost:8000](http://localhost:8000)** in your browser.
 
+### Queue Worker
+
+Queued AI and Spotify operations require a worker. Local development already starts it through `composer dev`.
+
+To run it separately:
+
+```bash
+php artisan queue:work --tries=3 --timeout=120
+```
+
+For local development, run the worker as a supervised process (systemd, Supervisor, Docker, or your platform process manager). Docker runs separate Redis workers for regular jobs and CPU-heavy stem processing. Failed queue jobs and worker health are surfaced on the admin dashboard.
+
 ---
 
 ## 🐳 Docker Setup
 
-A full Docker environment is included with **PHP 8.2 + Apache**, **MySQL 8**, **Redis**, **FFmpeg**, **Python 3 + Spleeter**, and **Node.js 20** — all pre-configured.
+A multi-stage Docker build is included with **PHP 8.2 + Apache**, **MySQL 8**, **Redis**, and a dedicated **FFmpeg/Python/Spleeter stem worker**. Node.js is used only while building frontend assets.
 
 ```bash
-# Build and start all containers
-docker-compose up -d --build
+# Ensure .env exists and APP_KEY is set, then build and start the services
+docker compose up -d --build
 
-# Run migrations inside the container
-docker exec -it songcard_app php artisan migrate
+# Scale regular queue workers when the default queue grows
+docker compose up -d --scale queue=3
 
-# Access the app
-open http://localhost:8000
+# Open http://localhost:8000
 ```
 
-| Container          | Service              | Port  |
-|--------------------|----------------------|-------|
-| `songcard_app`     | Laravel + Apache     | 8000  |
-| `songcard_db`      | MySQL 8              | 3306  |
-| `songcard_redis`   | Redis 7              | 6379  |
+Migrations run once from the app container during startup. Uploaded artwork and private stem files use the persistent `appstorage` volume. The admin dashboard includes runtime checks for database, cache, storage, queues, workers, and scheduler. Replace the example database credentials and set production `APP_ENV`, `APP_DEBUG`, and `APP_KEY` values before public deployment.
 
 > For detailed Docker usage, troubleshooting, and useful commands, see [DOCKER_README.md](DOCKER_README.md).
 

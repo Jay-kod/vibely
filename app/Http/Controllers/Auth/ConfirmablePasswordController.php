@@ -15,9 +15,11 @@ class ConfirmablePasswordController extends Controller
     /**
      * Show the confirm password view.
      */
-    public function show(): Response
+    public function show(Request $request): Response
     {
-        return Inertia::render('Auth/ConfirmPassword');
+        return Inertia::render('Auth/ConfirmPassword', [
+            'area' => $request->user()->isAdmin() ? 'admin' : 'user',
+        ]);
     }
 
     /**
@@ -36,6 +38,8 @@ class ConfirmablePasswordController extends Controller
 
         $request->session()->put('auth.password_confirmed_at', time());
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        $area = $request->user()->isAdmin() ? 'admin' : 'user';
+
+        return redirect()->route($area.'.dashboard');
     }
 }

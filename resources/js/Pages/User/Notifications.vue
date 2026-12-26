@@ -1,22 +1,31 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import axios from 'axios';
+import { notifyAction } from '@/Composables/useActionAlerts';
 
 const props = defineProps({
     notifications: Object,
 });
 
-const markAsRead = (id) => {
-    axios.post(route('user.notifications.mark-single-read', id)).then(() => {
+const markAsRead = async (id) => {
+    try {
+        await axios.post(route('user.notifications.mark-single-read', id));
+        notifyAction('Notification marked as read.');
         router.reload({ only: ['notifications', 'auth'] });
-    });
+    } catch (error) {
+        notifyAction(error.response?.data?.message || 'Could not mark the notification as read.', 'error');
+    }
 };
 
-const markAllAsRead = () => {
-    axios.post(route('user.notifications.mark-read')).then(() => {
+const markAllAsRead = async () => {
+    try {
+        await axios.post(route('user.notifications.mark-read'));
+        notifyAction('All notifications marked as read.');
         router.reload({ only: ['notifications', 'auth'] });
-    });
+    } catch (error) {
+        notifyAction(error.response?.data?.message || 'Could not mark notifications as read.', 'error');
+    }
 };
 </script>
 
@@ -26,14 +35,14 @@ const markAllAsRead = () => {
     <AuthenticatedLayout>
         <template #header>
             <div class="flex justify-between items-center">
-                <h2 class="font-bold text-xl text-gray-800 dark:text-gray-200 leading-tight">Notifications</h2>
+                <h2 class="font-bold text-xl text-[var(--vibely-text)] leading-tight">Notifications</h2>
                 <button @click="markAllAsRead" class="text-sm text-brand hover:text-brand-hover font-medium">Mark all as read</button>
             </div>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-                <div class="bg-white dark:bg-forest-card overflow-hidden shadow-sm sm:rounded-lg">
+        <div class="pb-8">
+            <div class="max-w-4xl mx-auto">
+                <div class="vibely-panel overflow-hidden">
                     <div class="p-6 text-gray-900 dark:text-gray-100">
                         
                         <div v-if="notifications.data.length === 0" class="text-center py-8 text-gray-500 dark:text-gray-400">

@@ -27,10 +27,10 @@ watch(statusFilter, (value) => {
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">Support Tickets</h2>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="pb-8">
+            <div class="max-w-7xl mx-auto space-y-6">
                 
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div class="vibely-panel p-6">
                     <div class="flex justify-between items-center mb-6">
                         <select 
                             v-model="statusFilter"

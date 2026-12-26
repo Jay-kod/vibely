@@ -1,24 +1,29 @@
-version: '3.8'
-
 services:
   app:
     build:
       context: .
       dockerfile: Dockerfile
+      target: app
     image: songcard-app
     container_name: songcard_app
     restart: unless-stopped
     ports:
       - "8000:80"
     volumes:
-      - .:/var/www/html
-      # These two anonymous volumes prevent the host's empty or incompatible 
-      # node_modules and vendor directories from overriding the container's.
-      - /var/www/html/vendor
-      - /var/www/html/node_modules
+      - appstorage:/var/www/html/storage/app
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1/up >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     environment:
       DB_CONNECTION: mysql
       DB_HOST: db
@@ -26,6 +31,108 @@ services:
       DB_DATABASE: songcard
       DB_USERNAME: root
       DB_PASSWORD: rootpassword
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      REDIS_QUEUE_RETRY_AFTER: 210
+      REDIS_HOST: redis
+      RUN_MIGRATIONS: "true"
+      OPTIMIZE_LARAVEL: "true"
+
+  queue:
+    image: songcard-app
+    restart: unless-stopped
+    command:
+      - php
+      - artisan
+      - queue:work
+      - redis
+      - --queue=default
+      - --sleep=1
+      - --tries=3
+      - --backoff=5
+      - --timeout=180
+      - --max-time=3600
+    volumes:
+      - appstorage:/var/www/html/storage/app
+    depends_on:
+      app:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: songcard
+      DB_USERNAME: root
+      DB_PASSWORD: rootpassword
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      REDIS_QUEUE_RETRY_AFTER: 210
+      REDIS_HOST: redis
+
+  scheduler:
+    image: songcard-app
+    container_name: songcard_scheduler
+    restart: unless-stopped
+    command: php artisan schedule:work
+    volumes:
+      - appstorage:/var/www/html/storage/app
+    depends_on:
+      app:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: songcard
+      DB_USERNAME: root
+      DB_PASSWORD: rootpassword
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      REDIS_QUEUE_RETRY_AFTER: 210
+      REDIS_HOST: redis
+
+  stem-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: stem-worker
+    image: songcard-stem-worker
+    restart: unless-stopped
+    command:
+      - php
+      - artisan
+      - queue:work
+      - redis
+      - --queue=stems
+      - --sleep=1
+      - --tries=1
+      - --timeout=180
+      - --max-time=3600
+    volumes:
+      - appstorage:/var/www/html/storage/app
+    depends_on:
+      app:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: songcard
+      DB_USERNAME: root
+      DB_PASSWORD: rootpassword
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      REDIS_QUEUE_RETRY_AFTER: 210
       REDIS_HOST: redis
 
   redis:
@@ -33,7 +140,16 @@ services:
     container_name: songcard_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   db:
     image: mysql:8.0
@@ -43,9 +159,17 @@ services:
       MYSQL_DATABASE: songcard
       MYSQL_ROOT_PASSWORD: rootpassword
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -prootpassword --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
 volumes:
   dbdata:
+  redisdata:
+  appstorage:

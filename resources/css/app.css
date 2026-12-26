@@ -2,63 +2,271 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-    /* Dark mode body transitions */
-    html {
-        transition: background-color 0.3s ease, color 0.3s ease;
+:root {
+    color-scheme: light;
+    --vibely-bg: #F5F7F6;
+    --vibely-surface: #FFFFFF;
+    --vibely-surface-alt: #EFF4F1;
+    --vibely-primary: #167A52;
+    --vibely-primary-hover: #126443;
+    --vibely-text: #17231C;
+    --vibely-text-muted: #66746C;
+    --vibely-border: #E0E7E2;
+}
+
+html.dark {
+    color-scheme: dark;
+    --vibely-bg: #101512;
+    --vibely-surface: #171E1A;
+    --vibely-surface-alt: #202924;
+    --vibely-primary: #39B878;
+    --vibely-primary-hover: #2EA56A;
+    --vibely-text: #EEF4F0;
+    --vibely-text-muted: #A6B4AA;
+    --vibely-border: #2D3A32;
+}
+
+html,
+body,
+#app {
+    min-width: 0;
+}
+
+html {
+    scroll-behavior: smooth;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body {
+    overflow-x: hidden;
+    background-color: var(--vibely-bg);
+    color: var(--vibely-text);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+::selection {
+    background: rgb(22 122 82 / 18%);
+}
+
+@layer components {
+    .vibely-panel {
+        background-color: var(--vibely-surface);
+        border: 1px solid var(--vibely-border);
+        border-radius: 1rem;
+        box-shadow: 0 1px 2px rgb(16 24 40 / 4%), 0 8px 24px rgb(16 24 40 / 3%);
     }
 
-    /* Dark mode form elements */
-    html.dark select,
-    html.dark textarea {
-        background-color: #16201a;
-        border-color: #233329;
-        color: #fff;
+    .vibely-primary-button,
+    .vibely-secondary-button,
+    .vibely-danger-button {
+        display: inline-flex;
+        min-height: 2.75rem;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        border-radius: 0.75rem;
+        padding: 0.625rem 1.125rem;
+        font-size: 0.875rem;
+        font-weight: 650;
+        line-height: 1.25rem;
+        transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
     }
 
-    html.dark select:focus,
-    html.dark textarea:focus {
-        border-color: #1ed760;
-        --tw-ring-color: #1ed760;
+    .vibely-primary-button {
+        background-color: var(--vibely-primary);
+        color: #FFFFFF;
+        box-shadow: 0 1px 2px rgb(16 24 40 / 12%), 0 4px 10px rgb(22 122 82 / 12%);
     }
 
-    /* Dark mode links */
-    html.dark a.text-gray-600 {
-        color: #9ca3af;
+    .vibely-primary-button:hover {
+        background-color: var(--vibely-primary-hover);
+        box-shadow: 0 4px 12px rgb(16 24 40 / 12%);
     }
 
-    /* Dark mode page background for auth pages */
-    html.dark .bg-gray-100 {
-        background-color: #0e1410;
+    .vibely-secondary-button {
+        border: 1px solid var(--vibely-border);
+        background-color: var(--vibely-surface);
+        color: var(--vibely-text);
+        box-shadow: 0 1px 2px rgb(16 24 40 / 5%);
     }
 
-    /* Dark mode white cards */
-    html.dark .bg-white {
-        background-color: #16201a;
+    .vibely-secondary-button:hover {
+        background-color: var(--vibely-surface-alt);
     }
 
-    /* Dark mode borders */
-    html.dark .border-gray-100,
-    html.dark .border-gray-200 {
-        border-color: #233329;
+    .vibely-danger-button {
+        background-color: #C83B43;
+        color: #FFFFFF;
+        box-shadow: 0 1px 2px rgb(16 24 40 / 12%);
     }
 
-    /* Dark mode text */
-    html.dark .text-gray-900 {
-        color: #f9fafb;
-    }
-    html.dark .text-gray-800 {
-        color: #f3f4f6;
-    }
-    html.dark .text-gray-700 {
-        color: #d1d5db;
-    }
-    html.dark .text-gray-600 {
-        color: #9ca3af;
+    .vibely-danger-button:hover {
+        background-color: #AE2F37;
     }
 
-    /* Dark mode shadows */
-    html.dark .shadow-sm {
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+    .vibely-primary-button:active,
+    .vibely-secondary-button:active,
+    .vibely-danger-button:active {
+        transform: translateY(1px);
     }
+}
+
+.bg-white {
+    background-color: var(--vibely-surface);
+}
+
+.bg-gray-50,
+.bg-gray-100 {
+    background-color: var(--vibely-surface-alt);
+}
+
+.text-gray-900,
+.text-gray-800,
+.text-gray-700 {
+    color: var(--vibely-text);
+}
+
+.text-gray-600,
+.text-gray-500,
+.text-gray-400 {
+    color: var(--vibely-text-muted);
+}
+
+.border-gray-50,
+.border-gray-100,
+.border-gray-200,
+.border-gray-300 {
+    border-color: var(--vibely-border);
+}
+
+:where(html.dark) .bg-white {
+    background-color: var(--vibely-surface);
+}
+
+:where(html.dark) .bg-gray-50,
+:where(html.dark) .bg-gray-100 {
+    background-color: var(--vibely-surface-alt);
+}
+
+:where(html.dark) .text-gray-900,
+:where(html.dark) .text-gray-800,
+:where(html.dark) .text-gray-700 {
+    color: var(--vibely-text);
+}
+
+:where(html.dark) .text-gray-600,
+:where(html.dark) .text-gray-500,
+:where(html.dark) .text-gray-400 {
+    color: var(--vibely-text-muted);
+}
+
+:where(html.dark) .border-gray-50,
+:where(html.dark) .border-gray-100,
+:where(html.dark) .border-gray-200,
+:where(html.dark) .border-gray-300 {
+    border-color: var(--vibely-border);
+}
+
+:where(html.dark) .text-brand:not(#songcard-export-node):not(#songcard-export-node *) {
+    color: var(--vibely-primary);
+}
+
+:is(div, section, article)[class~="bg-white"][class~="shadow-sm"] {
+    border-radius: 1rem;
+    box-shadow: inset 0 0 0 1px var(--vibely-border), 0 1px 2px rgb(16 24 40 / 4%), 0 8px 24px rgb(16 24 40 / 3%);
+    transition: box-shadow 180ms ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+    border-color: var(--vibely-border);
+    border-radius: 0.75rem;
+    background-color: var(--vibely-surface);
+    color: var(--vibely-text);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 4%);
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"])::placeholder,
+textarea::placeholder {
+    color: var(--vibely-text-muted);
+    opacity: 0.8;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--vibely-primary);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+    border-color: var(--vibely-primary);
+    box-shadow: 0 0 0 3px rgb(22 122 82 / 14%);
+    outline: none;
+}
+
+button:not([class*="rounded-full"]) {
+    border-radius: 0.75rem;
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.sidebar-navigation {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overscroll-behavior: contain;
+}
+
+.sidebar-navigation::-webkit-scrollbar {
+    display: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--vibely-primary);
+    outline-offset: 2px;
+}
+
+:is(button, a)[class~="bg-brand"],
+:is(button, a)[class~="bg-blue-600"],
+:is(button, a)[class~="bg-indigo-600"],
+:is(button, a)[class~="bg-green-600"] {
+    border-color: var(--vibely-primary);
+    background-color: var(--vibely-primary);
+    color: #FFFFFF;
+    border-radius: 0.75rem;
+}
+
+:is(button, a)[class~="bg-brand"]:hover,
+:is(button, a)[class~="bg-blue-600"]:hover,
+:is(button, a)[class~="bg-indigo-600"]:hover,
+:is(button, a)[class~="bg-green-600"]:hover {
+    border-color: var(--vibely-primary-hover);
+    background-color: var(--vibely-primary-hover);
+}
+
+.bg-brand[class*="text-forest-dark"] {
+    color: #FFFFFF;
+}
+
+html.dark .bg-brand[class*="text-forest-dark"] {
+    color: #FFFFFF;
+}
+
+#songcard-export-node.bg-white {
+    background-color: #FFFFFF;
+}
+
+#songcard-export-node.text-gray-900,
+#songcard-export-node .text-gray-900 {
+    color: #111827;
+}
+
+#songcard-export-node.border-gray-200 {
+    border-color: #E5E7EB;
 }

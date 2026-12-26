@@ -1,236 +1,169 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { ref } from 'vue';
-import axios from 'axios';
 
 const props = defineProps({
-    apiKeys: Array,
+    apiKeys: {
+        type: Array,
+        default: () => [],
+    },
 });
-
-const testingKeyId = ref(null);
-const testResult = ref({ id: null, status: null, message: null });
-
-const form = useForm({
-    service: '',
-    client_id: '',
-    client_secret: '',
-    api_key: '',
-});
-
-const editingKey = ref(null);
 
 const serviceMeta = {
     spotify: {
-        icon: '🎧',
-        color: 'text-green-500',
-        description: 'Music search, metadata, and audio features.',
-        docsUrl: 'https://developer.spotify.com/dashboard',
-        docsLabel: 'Spotify Developer Dashboard',
+        name: 'Spotify',
+        mark: 'SP',
+        description: 'Music search, metadata, audio features, and user account connections.',
+        type: 'Music platform',
     },
     lastfm: {
-        icon: '📻',
-        color: 'text-red-500',
-        description: 'Listener counts, scrobbles, and music stats.',
-        docsUrl: 'https://www.last.fm/api/account/create',
-        docsLabel: 'Last.fm API Account',
+        name: 'Last.fm',
+        mark: 'FM',
+        description: 'Optional alternate charts and listener statistics. Global charts work with Deezer without a key.',
+        type: 'Music data',
     },
     itunes: {
-        icon: '🍎',
-        color: 'text-gray-900 dark:text-white',
-        description: 'Music catalog and high-quality artwork search.',
-        docsUrl: 'https://affiliate.itunes.apple.com/resources/documentation/itunes-store-web-service-search-api/',
-        docsLabel: 'iTunes Search API Docs',
+        name: 'Apple iTunes',
+        mark: 'iT',
+        description: 'Public music catalog search and high-quality artwork.',
+        type: 'Public API · no key required',
     },
     deezer: {
-        icon: '🎵',
-        color: 'text-pink-500',
-        description: 'Track metadata including precise BPM (Beats Per Minute).',
-        docsUrl: 'https://developers.deezer.com/api',
-        docsLabel: 'Deezer API Documentation',
+        name: 'Deezer',
+        mark: 'DZ',
+        description: 'Music metadata and track analysis, including BPM.',
+        type: 'Public API · no key required',
     },
     musicbrainz: {
-        icon: '🧠',
-        color: 'text-orange-500',
-        description: 'Open source encyclopedia for deep metadata and genres.',
-        docsUrl: 'https://musicbrainz.org/doc/MusicBrainz_API',
-        docsLabel: 'MusicBrainz API Guide',
+        name: 'MusicBrainz',
+        mark: 'MB',
+        description: 'Open music encyclopedia for detailed recordings and genres.',
+        type: 'Public API · no key required',
     },
     lrclib: {
-        icon: '🎶',
-        color: 'text-cyan-500',
-        description: 'Free open-source synced and plain lyrics database.',
-        docsUrl: 'https://lrclib.net/docs',
-        docsLabel: 'LRCLIB Documentation',
+        name: 'LRCLIB',
+        mark: 'LR',
+        description: 'Search for synchronized and plain song lyrics.',
+        type: 'Public API · no key required',
+    },
+    gemini: {
+        name: 'Google Gemini',
+        mark: 'G',
+        description: 'Primary AI provider for music assistance and SongCard generation.',
+        type: 'AI provider',
     },
     openai: {
-        icon: '🧿',
-        color: 'text-emerald-500',
+        name: 'OpenAI',
+        mark: 'OA',
         description: 'AI-powered BPM/key estimation and caption generation.',
-        docsUrl: 'https://platform.openai.com/api-keys',
-        docsLabel: 'OpenAI API Keys',
+        type: 'AI provider',
     },
 };
 
-const editKey = (key) => {
-    editingKey.value = key.id;
-    form.service = key.service;
-    form.client_id = key.has_client_id ? '********' : '';
-    form.client_secret = key.has_client_secret ? '********' : '';
-    form.api_key = key.has_api_key ? '********' : '';
-};
-
-const cancelEdit = () => {
-    editingKey.value = null;
-    form.reset();
-};
-
-const saveKey = (id) => {
-    // Prevent sending dummy asterisks if they weren't changed
-    const payload = { ...form };
-    if (payload.client_id === '********') delete payload.client_id;
-    if (payload.client_secret === '********') delete payload.client_secret;
-    if (payload.api_key === '********') delete payload.api_key;
-
-    form.transform((data) => payload).put(route('admin.api-keys.update', id), {
-        preserveScroll: true,
-        onSuccess: () => {
-            editingKey.value = null;
-            form.reset();
-        },
-    });
-};
-
-const testKey = async (id) => {
-    testingKeyId.value = id;
-    testResult.value = { id: null, status: null, message: null };
-    
-    try {
-        const response = await axios.post(route('admin.api-keys.test', id));
-        testResult.value = {
-            id: id,
-            status: response.data.status,
-            message: response.data.message
-        };
-    } catch (e) {
-        testResult.value = {
-            id: id,
-            status: 'error',
-            message: 'An unexpected error occurred during the test.'
-        };
-    } finally {
-        testingKeyId.value = null;
-    }
-};
+const connectedCount = computed(() => props.apiKeys.filter((key) => key.status === 'connected').length);
+const dailyCallCount = computed(() => props.apiKeys.reduce((total, key) => total + Number(key.daily_calls || 0), 0));
+const connectionHref = (key) => key.service === 'gemini'
+    ? route('admin.gemini.index')
+    : route('admin.api-keys.show', key.service);
 </script>
 
 <template>
-    <Head title="API Keys" />
+    <Head title="API Connections" />
 
     <AdminLayout>
         <template #header>
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">API Key Manager</h2>
+            <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">API Connections</h2>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-                
-                <div v-if="$page.props.flash?.success" class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400 p-4 rounded-xl font-medium">
-                    ✅ {{ $page.props.flash.success }}
+        <div class="mx-auto max-w-7xl space-y-6 pb-10">
+            <section class="vibely-panel flex flex-wrap items-end justify-between gap-5 p-6">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[0.16em] text-[var(--vibely-primary)]">Connection center</p>
+                    <h1 class="mt-2 text-2xl font-black tracking-tight text-[var(--vibely-text)] sm:text-3xl">Choose a service to configure</h1>
+                    <p class="mt-2 max-w-3xl text-sm leading-6 text-[var(--vibely-text-muted)]">
+                        Each connection has its own page for credentials, setup instructions, and connection testing. Secret values are never displayed after saving.
+                    </p>
+                </div>
+                <Link :href="route('admin.settings.index')" class="vibely-secondary-button shrink-0">
+                    AI & system settings
+                </Link>
+            </section>
+
+            <section class="grid gap-4 sm:grid-cols-3" aria-label="Connection summary">
+                <article class="vibely-panel p-5">
+                    <p class="text-sm font-semibold text-[var(--vibely-text-muted)]">Available connections</p>
+                    <p class="mt-2 text-3xl font-black text-[var(--vibely-text)]">{{ apiKeys.length }}</p>
+                </article>
+                <article class="vibely-panel p-5">
+                    <p class="text-sm font-semibold text-[var(--vibely-text-muted)]">Successfully tested</p>
+                    <p class="mt-2 text-3xl font-black text-[var(--vibely-primary)]">{{ connectedCount }}</p>
+                </article>
+                <article class="vibely-panel p-5">
+                    <p class="text-sm font-semibold text-[var(--vibely-text-muted)]">Calls today</p>
+                    <p class="mt-2 text-3xl font-black text-[var(--vibely-text)]">{{ dailyCallCount }}</p>
+                </article>
+            </section>
+
+            <section aria-labelledby="connections-heading">
+                <div class="mb-4">
+                    <h2 id="connections-heading" class="text-lg font-black text-[var(--vibely-text)]">All connections</h2>
+                    <p class="mt-1 text-sm text-[var(--vibely-text-muted)]">Select a service to view its setup and test its backend connection.</p>
                 </div>
 
-                <div v-for="key in apiKeys" :key="key.id" class="bg-white dark:bg-forest-card p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-forest-border flex flex-col md:flex-row gap-6 items-start">
-                    
-                    <!-- Left: Service Info -->
-                    <div class="w-full md:w-1/4">
-                        <h3 class="text-lg font-bold text-gray-900 dark:text-white capitalize flex items-center gap-2">
-                            <span class="text-2xl">{{ serviceMeta[key.service]?.icon || '🔑' }}</span>
-                            {{ key.service }}
-                            <span 
-                                class="w-2.5 h-2.5 rounded-full"
-                                :class="{
-                                    'bg-green-500': key.status === 'connected',
-                                    'bg-red-500': key.status === 'error',
-                                    'bg-gray-300 dark:bg-gray-600': key.status === 'untested'
-                                }"
-                            ></span>
-                        </h3>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ serviceMeta[key.service]?.description }}</p>
-                        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1 mb-3">Daily Calls: {{ key.daily_calls }}</p>
-
-                        <!-- Get API Key link -->
-                        <a 
-                            :href="serviceMeta[key.service]?.docsUrl" 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:text-brand-hover mb-3 transition-colors"
-                        >
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                            {{ serviceMeta[key.service]?.docsLabel || 'Get API Key' }}
-                        </a>
-
-                        <br>
-
-                        <button 
-                            @click="testKey(key.id)"
-                            :disabled="testingKeyId === key.id || (['spotify', 'lastfm', 'openai'].includes(key.service) && !key.has_api_key && !key.has_client_id)"
-                            class="text-sm font-bold bg-gray-100 dark:bg-forest-border hover:bg-gray-200 dark:hover:bg-forest-dark text-gray-800 dark:text-gray-200 py-1.5 px-4 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-2"
-                        >
-                            <span v-if="testingKeyId === key.id" class="animate-spin">⏳</span>
-                            <span v-else>🔌</span>
-                            Test Connection
-                        </button>
-                    </div>
-
-                    <!-- Right: Editor -->
-                    <div class="w-full md:w-3/4 bg-gray-50 dark:bg-forest-dark rounded-xl p-5 border border-gray-200 dark:border-forest-border">
-                        
-                        <div v-if="testResult.id === key.id" class="mb-4 p-3 rounded-lg text-sm font-medium" :class="testResult.status === 'connected' ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400' : 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400'">
-                            {{ testResult.message }}
-                        </div>
-
-                        <div v-if="editingKey === key.id" class="space-y-4">
-                            <div v-if="key.service === 'spotify'">
-                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Client ID</label>
-                                <input type="text" v-model="form.client_id" class="w-full border-gray-300 dark:border-forest-border dark:bg-forest-card dark:text-white rounded-lg text-sm" />
-                                
-                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1 mt-3">Client Secret</label>
-                                <input type="text" v-model="form.client_secret" class="w-full border-gray-300 dark:border-forest-border dark:bg-forest-card dark:text-white rounded-lg text-sm" />
-                            </div>
-                            <div v-else-if="['itunes', 'deezer', 'musicbrainz', 'lrclib'].includes(key.service)" class="text-sm text-gray-500 dark:text-gray-400 py-4">
-                                This service is completely free and public. No API key is required to use it!
-                            </div>
-                            <div v-else>
-                                <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">API Key</label>
-                                <input type="text" v-model="form.api_key" class="w-full border-gray-300 dark:border-forest-border dark:bg-forest-card dark:text-white rounded-lg text-sm" />
-                            </div>
-
-                            <div class="flex gap-2 justify-end mt-4">
-                                <button @click="cancelEdit" class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 font-medium">Cancel</button>
-                                <button v-if="!['itunes', 'deezer', 'musicbrainz', 'lrclib'].includes(key.service)" @click="saveKey(key.id)" class="px-4 py-2 bg-brand hover:bg-brand-hover text-white rounded-lg text-sm font-bold shadow-sm">Save Keys</button>
-                            </div>
-                        </div>
-
-                        <div v-else class="flex justify-between items-center h-full">
-                            <div class="text-sm font-mono text-gray-500 dark:text-gray-400">
-                                <div v-if="key.service === 'spotify'">
-                                    Client ID: {{ key.has_client_id ? '****************' : 'Not Set' }}<br>
-                                    Client Secret: {{ key.has_client_secret ? '****************' : 'Not Set' }}
-                                </div>
-                                <div v-else-if="['itunes', 'deezer', 'musicbrainz', 'lrclib'].includes(key.service)">
-                                    API Key: <span class="text-green-500">Not Required (Public API)</span>
-                                </div>
-                                <div v-else>
-                                    API Key: {{ key.has_api_key ? '****************' : 'Not Set' }}
+                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <Link
+                        v-for="key in apiKeys"
+                        :key="key.id"
+                        :href="connectionHref(key)"
+                        class="vibely-panel group flex min-h-44 flex-col p-5 transition hover:-translate-y-0.5 hover:border-[var(--vibely-primary)]"
+                    >
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-xs font-black text-brand">
+                                    {{ serviceMeta[key.service]?.mark || 'API' }}
+                                </span>
+                                <div class="min-w-0">
+                                    <h3 class="truncate font-black text-[var(--vibely-text)]">{{ serviceMeta[key.service]?.name || key.service }}</h3>
+                                    <p class="text-xs text-[var(--vibely-text-muted)]">{{ serviceMeta[key.service]?.type || 'Integration' }}</p>
                                 </div>
                             </div>
-                            <button v-if="!['itunes', 'deezer', 'musicbrainz', 'lrclib'].includes(key.service)" @click="editKey(key)" class="text-brand hover:text-brand-hover text-sm font-bold bg-brand/10 px-4 py-2 rounded-lg">Edit</button>
+                            <span
+                                class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold"
+                                :class="key.optional
+                                    ? 'animate-pulse border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-900/20 dark:text-sky-300'
+                                    : key.status === 'connected'
+                                    ? 'animate-pulse border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-900/20 dark:text-green-300'
+                                    : key.status === 'error'
+                                        ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300'
+                                        : 'border-[var(--vibely-border)] bg-[var(--vibely-surface-alt)] text-[var(--vibely-text-muted)]'"
+                            >
+                                <span
+                                    class="h-1.5 w-1.5 rounded-full"
+                                    :class="key.optional
+                                        ? 'bg-sky-500'
+                                        : key.status === 'connected'
+                                            ? 'bg-green-500'
+                                            : key.status === 'error'
+                                                ? 'bg-red-500'
+                                                : 'bg-slate-400'"
+                                    aria-hidden="true"
+                                ></span>
+                                {{ key.optional ? 'Optional' : key.status === 'connected' ? 'Connected' : key.status === 'error' ? 'Needs attention' : 'Not tested' }}
+                            </span>
                         </div>
-                    </div>
 
+                        <p class="mt-4 flex-1 text-sm leading-5 text-[var(--vibely-text-muted)]">
+                            {{ key.optional && ['gemini', 'openai'].includes(key.service) ? 'Optional AI backup; the other AI provider is connected.' : serviceMeta[key.service]?.description }}
+                        </p>
+
+                        <span class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[var(--vibely-primary)]">
+                            Configure & test
+                            <span aria-hidden="true" class="transition-transform group-hover:translate-x-1">→</span>
+                        </span>
+                    </Link>
                 </div>
-
-            </div>
+            </section>
         </div>
     </AdminLayout>
 </template>

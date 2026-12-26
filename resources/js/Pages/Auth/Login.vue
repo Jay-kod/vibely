@@ -4,15 +4,20 @@ import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import PasswordInput from '@/Components/PasswordInput.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 
-defineProps({
+const props = defineProps({
     canResetPassword: {
         type: Boolean,
     },
     status: {
         type: String,
+    },
+    demoCredentials: {
+        type: Object,
+        default: null,
     },
 });
 
@@ -29,10 +34,12 @@ const submit = () => {
 };
 
 const fillDemoLogin = () => {
-    form.email = 'demo@songcard.io';
-    form.password = 'password';
-    submit();
+    if (!props.demoCredentials) return;
+
+    form.email = props.demoCredentials.email;
+    form.password = props.demoCredentials.password;
 };
+
 </script>
 
 <template>
@@ -46,6 +53,19 @@ const fillDemoLogin = () => {
 
         <div v-if="status" class="mb-6 p-4 rounded-xl bg-green-500/10 border border-green-500/20 text-sm font-medium text-green-400 text-center">
             {{ status }}
+        </div>
+
+        <div v-if="demoCredentials" class="mb-6 rounded-xl border border-brand/20 bg-brand/5 p-4 text-sm text-gray-300">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <p class="font-bold text-white">Local demo user</p>
+                    <p class="mt-1">Email: {{ demoCredentials.email }}</p>
+                    <p>Password: {{ demoCredentials.password }}</p>
+                </div>
+                <button type="button" class="rounded-lg border border-brand/30 px-3 py-2 text-xs font-bold text-brand hover:bg-brand/10" @click="fillDemoLogin">
+                    Fill login
+                </button>
+            </div>
         </div>
 
         <form @submit.prevent="submit" class="space-y-5">
@@ -66,9 +86,8 @@ const fillDemoLogin = () => {
 
             <div>
                 <InputLabel for="password" value="Password" class="text-gray-300 mb-1.5" />
-                <TextInput
+                <PasswordInput
                     id="password"
-                    type="password"
                     class="block w-full bg-forest-card border-forest-border focus:border-brand focus:ring-brand text-white rounded-xl shadow-sm placeholder-gray-500"
                     v-model="form.password"
                     required
@@ -109,20 +128,6 @@ const fillDemoLogin = () => {
             <Link :href="route('user.register')" class="text-brand font-bold hover:text-brand-dark transition-colors">
                 Sign up
             </Link>
-        </div>
-
-        <!-- Demo Login Section -->
-        <div class="mt-8 pt-6 border-t border-forest-border">
-            <div class="flex flex-col items-center gap-3">
-                <span class="text-xs text-gray-500 uppercase font-bold tracking-wider">System Testing</span>
-                
-                <div class="w-full">
-                    <button @click="fillDemoLogin" type="button" class="w-full px-4 py-3 bg-brand/10 hover:bg-brand/20 text-brand border border-brand/20 rounded-xl text-sm font-bold transition-all active:scale-95 flex items-center justify-center gap-2">
-                        <span>Use Demo Account</span>
-                        <span class="font-normal opacity-70 text-xs">(demo@songcard.io)</span>
-                    </button>
-                </div>
-            </div>
         </div>
 
         <div class="mt-8 text-center">

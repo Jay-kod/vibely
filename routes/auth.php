@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
@@ -8,11 +9,15 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\VerifyEmailCodeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 
 Route::middleware('guest')->group(function () {
-    // === USER AUTH ROUTES ===
     Route::prefix('user')->name('user.')->group(function () {
         Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
         Route::post('register', [RegisteredUserController::class, 'store']);
@@ -26,24 +31,27 @@ Route::middleware('guest')->group(function () {
         Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
         Route::post('reset-password', [NewPasswordController::class, 'store'])->name('password.store');
     });
-
-    // Legacy fallback so middleware doesn't break if it hardcodes route('login')
-    // We will redirect raw /login to /user/login
-    Route::get('login', function () {
-        return redirect()->route('user.login');
-    })->name('login');
 });
 
-// === ADMIN AUTH ROUTES ===
-// Placed outside 'guest' middleware so that normal logged-in users aren't redirected to the user home page if they try to access the admin login page.
 Route::prefix('admin')->name('admin.')->group(function () {
-    Route::get('login', [\App\Http\Controllers\Admin\AdminAuthController::class, 'create'])->name('login');
-    Route::post('login', [\App\Http\Controllers\Admin\AdminAuthController::class, 'store']);
+    Route::get('login', [AdminAuthController::class, 'create'])->name('login');
+    Route::post('login', [AdminAuthController::class, 'store']);
 });
 
-Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
+Route::middleware('guest')->prefix('admin')->name('admin.')->group(function () {
+    Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])->name('password.email');
+    Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('reset-password', [NewPasswordController::class, 'store'])->name('password.store');
+});
+
+Route::middleware(['auth', 'user'])->prefix('user')->name('user.')->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
+
+    Route::post('verify-email', VerifyEmailCodeController::class)
+        ->middleware('throttle:10,1')
+        ->name('verification.verify-code');
 
     Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
         ->middleware(['signed', 'throttle:6,1'])
@@ -64,7 +72,56 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
         ->name('logout');
 });
 
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
-    Route::post('logout', [\App\Http\Controllers\Admin\AdminAuthController::class, 'destroy'])
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('verify-email', EmailVerificationPromptController::class)
+        ->name('verification.notice');
+
+    Route::post('verify-email', VerifyEmailCodeController::class)
+        ->middleware('throttle:10,1')
+        ->name('verification.verify-code');
+
+    Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+
+    Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+
+    Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
+        ->name('password.confirm');
+
+    Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
+
+    Route::middleware('admin_verified')->group(function () {
+        Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+    });
+
+    Route::post('logout', [AdminAuthController::class, 'destroy'])
         ->name('logout');
+});
+
+Route::get('/login', fn () => redirect()->route('user.login'));
+Route::get('/register', fn () => redirect()->route('user.register'));
+Route::get('/forgot-password', fn () => redirect()->route('user.password.request'));
+Route::get('/verify-email', fn () => redirect()->route('user.verification.notice'));
+Route::get('/confirm-password', fn () => redirect()->route('user.password.confirm'));
+Route::get('/verify-email/{id}/{hash}', function (Request $request, string $id, string $hash) {
+    abort_unless((string) $request->user()->getKey() === $id, 403);
+
+    $user = User::findOrFail($id);
+    $route = $user->isAdmin() ? 'admin.verification.verify' : 'user.verification.verify';
+
+    return redirect()->to(URL::temporarySignedRoute(
+        $route,
+        Carbon::createFromTimestamp((int) $request->query('expires')),
+        ['id' => $id, 'hash' => $hash]
+    ));
+})->middleware(['auth', 'signed', 'throttle:6,1'])
+    ->name('legacy.verification.verify');
+Route::get('/reset-password/{token}', function (Request $request, string $token) {
+    return redirect()->route('user.password.reset', array_merge(
+        ['token' => $token],
+        $request->only('email')
+    ));
 });

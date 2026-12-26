@@ -2,26 +2,23 @@
 
 namespace App\Services;
 
-use App\Models\ApiKey;
 use App\Models\SystemSetting;
 use Illuminate\Support\Facades\Http;
 
 class OpenAIService
 {
-    private ?ApiKey $credentials;
+    private array $credentials;
     private string $model;
 
-    public function __construct()
+    public function __construct(?ApiCredentialResolver $credentialResolver = null)
     {
-        $this->credentials = \Illuminate\Support\Facades\Cache::rememberForever('api_key_openai', function () {
-            return ApiKey::where('service', 'openai')->first();
-        });
+        $this->credentials = ($credentialResolver ?? app(ApiCredentialResolver::class))->resolve('openai');
         $this->model = SystemSetting::get('ai_model', 'gpt-4o-mini');
     }
 
     public function generateCaption(string $title, string $artist, string $platform, array $context = []): ?string
     {
-        if (!$this->credentials || !$this->credentials->api_key) return null;
+        if (!$this->credentials['api_key']) return null;
 
         $genre = $context['genre'] ?? 'music';
         $year = $context['release_year'] ?? 'recent';
@@ -36,8 +33,8 @@ class OpenAIService
 
     public function estimateBpmAndKey(string $title, string $artist, string $genre): array
     {
-        if (!$this->credentials || !$this->credentials->api_key) {
-            return ['bpm' => '120', 'key' => 'C Maj']; // Safe fallback
+        if (!$this->credentials['api_key']) {
+            return ['bpm' => null, 'key' => null];
         }
 
         $prompt = "Estimate the BPM (Beats Per Minute) and Musical Key for the song '$title' by $artist (Genre: $genre). " .
@@ -45,25 +42,24 @@ class OpenAIService
 
         $response = $this->callOpenAI($prompt);
         
-        try {
-            $data = json_decode($response, true);
-            if (isset($data['bpm']) && isset($data['key'])) {
-                return [
-                    'bpm' => (string) $data['bpm'],
-                    'key' => $data['key'],
-                ];
-            }
-        } catch (\Exception $e) {
-            // Fallback
+        $data = is_string($response) ? json_decode($response, true) : null;
+        if (is_array($data)) {
+            $bpm = filter_var($data['bpm'] ?? null, FILTER_VALIDATE_INT);
+            $key = is_string($data['key'] ?? null) ? trim($data['key']) : null;
+
+            return [
+                'bpm' => $bpm !== false && $bpm >= 1 && $bpm <= 300 ? (string) $bpm : null,
+                'key' => $key !== '' ? $key : null,
+            ];
         }
 
-        return ['bpm' => '120', 'key' => 'C Maj'];
+        return ['bpm' => null, 'key' => null];
     }
 
     private function callOpenAI(string $prompt): ?string
     {
         $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $this->credentials->api_key,
+            'Authorization' => 'Bearer ' . $this->credentials['api_key'],
             'Content-Type' => 'application/json',
         ])->timeout(30)->post('https://api.openai.com/v1/chat/completions', [
             'model' => $this->model,
@@ -77,7 +73,10 @@ class OpenAIService
             return $response->json('choices.0.message.content');
         }
 
-        \Illuminate\Support\Facades\Log::error('OpenAI Error', ['status' => $response->status(), 'body' => $response->body()]);
+        \Illuminate\Support\Facades\Log::error('OpenAI request failed', [
+            'status' => $response->status(),
+            'provider' => 'openai',
+        ]);
 
         return null;
     }

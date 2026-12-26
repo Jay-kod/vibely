@@ -1,6 +1,6 @@
-# SongCard Docker Setup
+# Vibely Docker Setup
 
-Welcome to the **SongCard** Docker setup! This setup completely isolates the SongCard application, including its PHP/Laravel backend, MySQL database, Python dependencies, and `spleeter` audio separation AI, into a single easily runnable environment.
+The Compose stack runs Vibely's PHP/Laravel app, MySQL, Redis, a scheduler, regular queue workers, and a dedicated Spleeter worker. Frontend assets are built in a separate Node stage; Node is not required in the running app container.
 
 You won't need to install Python, PHP, MySQL, or Spleeter on your Windows machine directly. It all runs inside Docker!
 
@@ -16,73 +16,97 @@ You won't need to install Python, PHP, MySQL, or Spleeter on your Windows machin
 Follow these incredibly simple steps to get the app running:
 
 ### 1. Open Terminal
-Open a PowerShell or Command Prompt window and navigate to this folder (`songcard`):
+Open PowerShell or Command Prompt and navigate to the repository root:
 ```bash
-cd c:\xampp\htdocs\1\vibely\songcard
+cd path\to\vibely-main
 ```
 
-### 2. Build and Start the Containers
-Run the following command to build the Docker image and start the database and web application:
+### 2. Configure and start
+Ensure `.env` exists and has a generated `APP_KEY`. For a new local setup, copy `.env.example` to `.env` and run `php artisan key:generate`. Replace the example database credentials before any public deployment.
+
 ```bash
-docker-compose up -d --build
+docker compose up -d --build
 ```
-> **Note:** The first time you run this, it will take several minutes. Docker is downloading the Linux image, installing PHP, Python, ffmpeg, Spleeter, and setting up the database. Be patient!
+> **Note:** The first stem-worker build downloads TensorFlow and Spleeter and may take several minutes. Subsequent builds reuse cached dependency layers.
 
 ### 3. Verify it's Running
 Once the command finishes, you can check if your containers are running:
 ```bash
-docker-compose ps
+docker compose ps
 ```
-You should see both `songcard_app` and `songcard_db` with a status of `Up`.
+Wait for `app` to become healthy. The queue, scheduler, and stem-worker services start after the app is healthy.
 
 ### 4. Open the App in your Browser
 Visit the following URL in your favorite web browser:
 [http://localhost:8000](http://localhost:8000)
 
-## Useful Commands
+## Queued Operations
 
-Since the application is running inside a Docker container, you will run artisan commands slightly differently if you want to interact with the code:
+AI and Spotify operations use the Redis `default` queue. Stem separation uses its own `stems` queue so CPU-heavy audio jobs do not block regular work.
+
+```bash
+# Add regular workers when queue volume grows
+docker compose up -d --scale queue=3
+
+# Inspect service and worker logs
+docker compose logs -f queue stem-worker scheduler
+```
+
+The scheduler records worker heartbeats every minute and runs expired-stem cleanup hourly. Refresh the System Health panel on the admin dashboard to see queue depth, failed jobs, and worker/scheduler status. A newly started stack may show degraded heartbeats until the first scheduled heartbeat has been processed.
+
+To check Laravel's failed jobs:
+```bash
+docker compose exec app php artisan queue:failed
+```
+
+## Production Settings
+
+- Set `APP_ENV=production`, `APP_DEBUG=false`, and a persistent `APP_KEY` in `.env`.
+- Set `APP_URL` to the public HTTPS origin.
+- Set `SESSION_SECURE_COOKIE=true` behind HTTPS.
+- Use unique database credentials; the Compose defaults are for local development only.
+- Keep Redis and MySQL private; Compose publishes their ports only on `127.0.0.1`.
+- Keep regular and stem workers supervised and restart them after deployments.
+- Use HTTPS/TLS at the reverse proxy or load balancer.
+- The app container runs migrations on startup. For multi-instance deployments, disable automatic migration on all but a single migration task.
+- Persist database, Redis queue data, and `appstorage`; use shared/object storage before spreading web and stem workers across hosts.
+
+## Useful Commands
 
 **Run Artisan commands:**
 ```bash
-docker exec -it songcard_app php artisan migrate
-docker exec -it songcard_app php artisan make:controller MyController
+docker compose exec app php artisan about
+docker compose exec app php artisan queue:failed
 ```
 
-**Install new Composer packages:**
+Edit source and dependency manifests in the repository, then rebuild the images:
 ```bash
-docker exec -it songcard_app composer require package/name
-```
-
-**Install new NPM packages:**
-```bash
-docker exec -it songcard_app npm install package-name
-```
-
-**Run frontend build:**
-```bash
-docker exec -it songcard_app npm run build
+docker compose build app stem-worker
+docker compose up -d
 ```
 
 **View Logs:**
 ```bash
 # View app logs
-docker-compose logs -f app
+docker compose logs -f app
 
 # View database logs
-docker-compose logs -f db
+docker compose logs -f db
+
+# View queued AI/Spotify worker logs
+docker compose logs -f queue stem-worker
 ```
 
 **Stop the Application:**
 ```bash
-docker-compose down
+docker compose down
 ```
 
 ## Troubleshooting
 
 - **Database Connection Error:** The database takes about 10-15 seconds to initialize completely on its very first boot. The web container is configured to wait, but if you get a database error, just refresh the page a few seconds later.
 - **Port Conflicts:** If `localhost:8000` is already in use by another app, you can change the port in `docker-compose.yml` (e.g., change `"8000:80"` to `"8080:80"`).
-- **Changes not reflecting:** If you modify `package.json` or `composer.json` or install new things that require a container rebuild, you can rebuild everything from scratch using:
+- **Changes not reflecting:** Source code and dependencies are baked into the images. Rebuild and recreate the services after code or dependency changes:
   ```bash
-  docker-compose up -d --build --force-recreate
+  docker compose up -d --build --force-recreate
   ```

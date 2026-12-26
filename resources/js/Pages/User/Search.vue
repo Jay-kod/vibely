@@ -50,7 +50,7 @@ const selectSong = async (track) => {
     
     try {
         // Fetch full enriched data
-        const response = await axios.get(route('user.search.show', track.spotify_id || track.itunes_id || 'custom'), {
+        const response = await axios.get(route('user.search.show', track.spotify_id || track.itunes_id || track.deezer_id || 'custom'), {
             params: {
                 source: track.source,
                 title: track.title,
@@ -93,7 +93,7 @@ const selectSong = async (track) => {
                 song: songData.title,
                 artist: songData.artist,
                 source: track.source,
-                external_id: track.spotify_id || track.itunes_id || null,
+                external_id: track.spotify_id || track.itunes_id || track.deezer_id || null,
                 album: songData.album,
                 album_art: track.album_art, // Use original URL, not base64!
                 duration_ms: songData.duration_ms,
@@ -119,6 +119,7 @@ const selectRecentSearch = (log) => {
         source: log.source,
         spotify_id: log.source === 'spotify' ? log.external_id : null,
         itunes_id: log.source === 'itunes' ? log.external_id : null,
+        deezer_id: log.source === 'deezer' ? log.external_id : null,
         title: log.selected_song,
         artist: log.selected_artist,
         album: log.album,
@@ -145,7 +146,7 @@ const selectRecentSearch = (log) => {
                     
                     <!-- Left: Search Box and Results -->
                     <div class="w-full lg:w-2/3">
-                        <div class="bg-white/80 dark:bg-forest-card/80 backdrop-blur-xl p-6 sm:p-10 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-gray-200 dark:border-forest-border relative overflow-hidden">
+                        <div class="vibely-panel p-6 sm:p-10 relative overflow-hidden">
                             
                             <!-- Subtle background glow -->
                             <div class="absolute -top-24 -right-24 w-48 h-48 bg-brand/10 rounded-full blur-3xl pointer-events-none"></div>
@@ -176,7 +177,7 @@ const selectRecentSearch = (log) => {
                                 <div class="relative z-10">
                                     <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-brand/20 text-brand text-3xl animate-pulse mb-6">🎵</div>
                                     <h3 class="text-xl font-black bg-gradient-to-r from-brand to-purple-500 bg-clip-text text-transparent mb-2">Analyzing Track Data...</h3>
-                                    <p class="text-gray-600 dark:text-gray-300 font-medium">Fetching BPM, Key, and Listener stats</p>
+                                    <p class="text-[var(--vibely-text-muted)] font-medium">Fetching metadata and clearly labelled estimates where available</p>
                                     <div class="mt-6 flex justify-center gap-2">
                                         <div class="w-2 h-2 rounded-full bg-brand animate-bounce" style="animation-delay: 0ms"></div>
                                         <div class="w-2 h-2 rounded-full bg-purple-500 animate-bounce" style="animation-delay: 150ms"></div>

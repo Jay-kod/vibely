@@ -48,9 +48,7 @@ class SavedSongController extends Controller
 
     public function destroy(SavedSong $savedSong): RedirectResponse
     {
-        if ($savedSong->user_id !== Auth::id()) {
-            abort(403);
-        }
+        $this->authorize('delete', $savedSong);
 
         $savedSong->delete();
 

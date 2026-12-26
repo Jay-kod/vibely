@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
+import { confirmAction } from '@/Composables/useActionAlerts';
 import { ref } from 'vue';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -13,9 +14,14 @@ const props = defineProps({
 
 const isDeleting = ref(null);
 
-const deleteCard = (id) => {
-    if (!confirm('Are you sure you want to delete this card from your history?')) return;
-    
+const deleteCard = async (id) => {
+    const confirmed = await confirmAction({
+        title: 'Delete this card?',
+        message: 'This card will be permanently removed from your history.',
+        confirmLabel: 'Delete card',
+    });
+    if (!confirmed) return;
+
     isDeleting.value = id;
     router.delete(route('card.destroy', id), {
         preserveScroll: true,
@@ -35,7 +41,7 @@ const deleteCard = (id) => {
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
                 
-                <div class="bg-white shadow-sm sm:rounded-2xl border border-gray-100 p-6 sm:p-8">
+                <div class="vibely-panel p-6 sm:p-8">
                     
                     <div v-if="cards.data.length > 0">
                         <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
@@ -96,8 +102,8 @@ const deleteCard = (id) => {
 
                     <div v-else class="text-center py-20">
                         <div class="text-5xl mb-4">🗂️</div>
-                        <h3 class="text-xl font-bold text-gray-900 mb-2">No History Yet</h3>
-                        <p class="text-gray-500 mb-6 max-w-sm mx-auto">Your saved cards will appear here. Start by searching for a song and creating your first card!</p>
+                        <h3 class="text-xl font-bold text-[var(--vibely-text)] mb-2">No History Yet</h3>
+                        <p class="text-[var(--vibely-text-muted)] mb-6 max-w-sm mx-auto">Your created cards will appear here. Start by searching for a song and creating your first card.</p>
                         <Link :href="route('user.search')" class="inline-flex items-center px-6 py-3 bg-brand text-white font-bold rounded-xl hover:bg-brand-hover transition-colors">
                             Create First Card
                         </Link>

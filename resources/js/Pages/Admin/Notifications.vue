@@ -2,21 +2,31 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import axios from 'axios';
+import { notifyAction } from '@/Composables/useActionAlerts';
 
 const props = defineProps({
     notifications: Object,
 });
 
-const markAsRead = (id) => {
-    axios.post(route('admin.notifications.mark-single-read', id)).then(() => {
+const markAsRead = async (id) => {
+    try {
+        await axios.post(route('admin.notifications.mark-single-read', id));
+        notifyAction('Notification marked as read.');
         router.reload({ only: ['notifications', 'auth'] });
-    });
+    } catch (error) {
+        notifyAction(error.response?.data?.message || 'Could not mark the notification as read.', 'error');
+    }
 };
 
-const markAllAsRead = () => {
-    axios.post(route('admin.notifications.mark-read')).then(() => {
+const markAllAsRead = async () => {
+    try {
+        await axios.post(route('admin.notifications.mark-read'));
+        notifyAction('All notifications marked as read.');
         router.reload({ only: ['notifications', 'auth'] });
-    });
+    } catch (error) {
+        notifyAction(error.response?.data?.message || 'Could not mark notifications as read.', 'error');
+    }
 };
 </script>
 
@@ -31,9 +41,9 @@ const markAllAsRead = () => {
             </div>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-                <div class="bg-white dark:bg-forest-card overflow-hidden shadow-sm sm:rounded-lg">
+        <div class="pb-8">
+            <div class="max-w-4xl mx-auto">
+                <div class="vibely-panel overflow-hidden">
                     <div class="p-6 text-gray-900 dark:text-gray-100">
                         
                         <div v-if="notifications.data.length === 0" class="text-center py-8 text-gray-500 dark:text-gray-400">

@@ -1,5 +1,6 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import dayjs from 'dayjs';
 
@@ -7,7 +8,28 @@ const props = defineProps({
     stats: Object,
     apiStatuses: Array,
     recentUsers: Array,
+    systemHealth: Object,
 });
+
+const isRefreshingHealth = ref(false);
+const healthChecks = computed(() => Object.entries(props.systemHealth?.checks ?? {})
+    .map(([key, check]) => ({ key, ...check })));
+
+const healthStatusClasses = (status) => ({
+    healthy: 'bg-emerald-100 text-emerald-700',
+    degraded: 'bg-amber-100 text-amber-700',
+    unavailable: 'bg-red-100 text-red-700',
+}[status] ?? 'bg-gray-100 text-gray-700');
+
+const refreshHealth = () => {
+    isRefreshingHealth.value = true;
+    router.reload({
+        only: ['systemHealth'],
+        onFinish: () => {
+            isRefreshingHealth.value = false;
+        },
+    });
+};
 </script>
 
 <template>
@@ -22,7 +44,7 @@ const props = defineProps({
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-8">
                 
                 <!-- Quick Stats Grid -->
-                <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-4">
                     <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-center">
                         <span class="text-gray-500 text-sm font-medium">Total Users</span>
                         <span class="text-3xl font-black text-gray-900">{{ stats.totalUsers }}</span>
@@ -43,15 +65,87 @@ const props = defineProps({
                         <span class="text-gray-500 text-sm font-medium">Open Tickets</span>
                         <span class="text-3xl font-black text-gray-900">{{ stats.openTickets }}</span>
                     </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-center border-l-4 border-l-brand">
+                        <span class="text-gray-500 text-sm font-medium">AI Requests Today</span>
+                        <span class="text-3xl font-black text-gray-900">{{ stats.aiRequestsToday }}</span>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-center border-l-4 border-l-amber-500">
+                        <span class="text-gray-500 text-sm font-medium">AI Fallbacks Today</span>
+                        <span class="text-3xl font-black text-gray-900">{{ stats.aiFallbacksToday }}</span>
+                    </div>
                 </div>
+
+                <section class="bg-white rounded-2xl shadow-sm border border-gray-100">
+                    <div class="p-6 border-b border-gray-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900">System health</h3>
+                            <p class="mt-1 text-sm text-gray-500">
+                                Infrastructure checks and worker heartbeats. Checked {{ dayjs(systemHealth.checkedAt).format('MMM D, h:mm:ss A') }}.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span
+                                class="px-3 py-1 text-xs font-bold rounded-full uppercase"
+                                :class="healthStatusClasses(systemHealth.status)"
+                            >
+                                {{ systemHealth.status }}
+                            </span>
+                            <button
+                                type="button"
+                                class="px-4 py-2 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                :disabled="isRefreshingHealth"
+                                @click="refreshHealth"
+                            >
+                                {{ isRefreshingHealth ? 'Checking...' : 'Refresh checks' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 p-4">
+                        <article
+                            v-for="check in healthChecks"
+                            :key="check.key"
+                            class="rounded-xl border border-gray-100 p-4"
+                        >
+                            <div class="flex items-center justify-between gap-3">
+                                <h4 class="font-bold text-gray-900">{{ check.label }}</h4>
+                                <span
+                                    class="px-2 py-1 text-[10px] font-bold rounded-full uppercase"
+                                    :class="healthStatusClasses(check.status)"
+                                >
+                                    {{ check.status }}
+                                </span>
+                            </div>
+                            <p class="mt-2 text-sm text-gray-500">{{ check.message }}</p>
+                            <div v-if="check.metrics" class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+                                <span v-if="check.metrics.driver">Driver: {{ check.metrics.driver }}</span>
+                                <span v-if="check.metrics.pendingDefault !== undefined">
+                                    Default pending: {{ check.metrics.pendingDefault }}
+                                </span>
+                                <span v-if="check.metrics.pendingStems !== undefined">
+                                    Stems pending: {{ check.metrics.pendingStems }}
+                                </span>
+                                <span v-if="check.metrics.failedJobs !== undefined">
+                                    Failed jobs: {{ check.metrics.failedJobs }}
+                                </span>
+                            </div>
+                            <p v-if="check.lastSeen" class="mt-3 text-xs text-gray-400">
+                                Last heartbeat: {{ dayjs(check.lastSeen).format('MMM D, h:mm:ss A') }}
+                            </p>
+                        </article>
+                    </div>
+                </section>
 
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                     
                     <!-- API Service Health -->
                     <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
                         <div class="p-6 border-b border-gray-100 flex justify-between items-center">
-                            <h3 class="text-lg font-bold text-gray-900">API Health</h3>
-                            <Link :href="route('admin.api-keys.index')" class="text-brand text-sm font-medium hover:text-brand-hover">Manage Keys →</Link>
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-900">API Health</h3>
+                                <p class="mt-1 text-xs text-gray-500">Status reflects the latest connection test.</p>
+                            </div>
+                            <Link :href="route('admin.api-keys.index')" class="text-brand text-sm font-medium hover:text-brand-hover">API connections →</Link>
                         </div>
                         <div class="p-0">
                             <table class="w-full text-left border-collapse">
@@ -69,10 +163,10 @@ const props = defineProps({
                                             <span 
                                                 class="px-2 py-1 text-xs font-bold rounded-full uppercase"
                                                 :class="{
-                                                    'bg-green-100 text-green-700': api.status === 'active',
-                                                    'bg-amber-100 text-amber-700': api.status === 'error',
+                                                    'bg-green-100 text-green-700': ['active', 'connected'].includes(api.status),
+                                                    'bg-amber-100 text-amber-700': ['error', 'rate_limited'].includes(api.status),
                                                     'bg-red-100 text-red-700': api.status === 'invalid',
-                                                    'bg-gray-100 text-gray-700': api.status === 'inactive'
+                                                    'bg-gray-100 text-gray-700': ['inactive', 'untested'].includes(api.status)
                                                 }"
                                             >
                                                 {{ api.status }}

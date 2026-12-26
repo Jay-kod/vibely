@@ -12,24 +12,24 @@ import PublicLayout from '@/Layouts/PublicLayout.vue';
             
             <div class="prose prose-lg text-gray-600 dark:text-gray-400 dark:prose-headings:text-white dark:prose-strong:text-white">
                 <p>
-                    SongCard was born out of a simple frustration: sharing music on social media looked terrible. 
+                    Vibely was created around a simple problem: music discovery and sharing tools should feel connected rather than fragmented.
                     You're a DJ, a music blogger, or just someone with great taste. When you want to share a track, a plain screenshot from a streaming app doesn't do it justice.
                 </p>
                 <p>
-                    We built SongCard to give your recommendations the premium visual treatment they deserve, while adding the data that music nerds actually care about: BPM, musical keys, release years, and stream counts.
+                    We built Vibely to give music recommendations a premium visual treatment while keeping important metadata, creative tools, and Spotify organisation together.
                 </p>
                 
                 <h3 class="text-2xl font-bold text-gray-900 dark:text-white mt-12 mb-4">How it works</h3>
                 <p>
-                    We use a complex backend engine that concurrently searches Spotify, Last.fm, iTunes, and Musixmatch to find the exact track you're looking for. Then, we compile the best metadata from all sources.
+                    Vibely uses existing music-provider integrations to search and enrich supported tracks, while centralising creative and Spotify workspace workflows.
                 </p>
                 <p>
-                    If data is missing (like a niche indie track's BPM), our AI model intelligently estimates the missing data based on the genre and audio profile.
+                    When no measured value is available, estimates are clearly labelled and are never presented as measured analysis.
                 </p>
                 
                 <h3 class="text-2xl font-bold text-gray-900 dark:text-white mt-12 mb-4">Our Mission</h3>
                 <p>
-                    To help music curators look as good as their playlists sound.
+                    To help music curators organise discovery and creative work in one coherent platform.
                 </p>
                 
                 <h3 class="text-2xl font-bold text-gray-900 dark:text-white mt-12 mb-6">Our Values</h3>

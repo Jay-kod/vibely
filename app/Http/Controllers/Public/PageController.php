@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Services\EntitlementService;
+use App\Support\PremiumPlanConfiguration;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -13,9 +15,15 @@ class PageController extends Controller
         return Inertia::render('Public/About');
     }
 
-    public function pricing(): Response
+    public function pricing(EntitlementService $entitlements): Response
     {
-        return Inertia::render('Public/Pricing');
+        $config = PremiumPlanConfiguration::current();
+
+        return Inertia::render('Public/Pricing', [
+            'premiumPlan' => $config,
+            'checkoutAvailable' => $config['rollout_mode'] === 'everyone'
+                && $entitlements->isCheckoutAvailableFor(auth()->user()),
+        ]);
     }
 
     public function privacy(): Response

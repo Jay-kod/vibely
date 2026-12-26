@@ -41,14 +41,10 @@ const updateStatus = (status) => {
             </div>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="pb-8">
+            <div class="max-w-4xl mx-auto space-y-6">
                 
-                <div v-if="$page.props.flash?.success" class="bg-green-50 border border-green-200 text-green-700 p-4 rounded-xl font-medium">
-                    ✅ {{ $page.props.flash.success }}
-                </div>
-
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="vibely-panel overflow-hidden">
                     <div class="p-6 border-b border-gray-100 bg-gray-50 flex justify-between items-start">
                         <div>
                             <h3 class="text-xl font-black text-gray-900 mb-1">{{ ticket.subject }}</h3>
@@ -77,7 +73,7 @@ const updateStatus = (status) => {
                 </div>
 
                 <!-- Reply Area -->
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div class="vibely-panel p-6">
                     <h3 class="text-lg font-bold text-gray-900 mb-4">Admin Reply</h3>
                     
                     <form @submit.prevent="submitReply">

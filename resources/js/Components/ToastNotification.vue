@@ -11,12 +11,12 @@ const emit = defineEmits(['close']);
 
 let timeoutId = null;
 
-watch(() => props.show, (newVal) => {
+watch(() => [props.show, props.message], ([newVal]) => {
+    if (timeoutId) clearTimeout(timeoutId);
+    timeoutId = null;
+
     if (newVal) {
-        if (timeoutId) clearTimeout(timeoutId);
-        timeoutId = setTimeout(() => {
-            emit('close');
-        }, 5000);
+        timeoutId = setTimeout(() => emit('close'), 5000);
     }
 });
 
@@ -35,7 +35,10 @@ onUnmounted(() => {
         leave-to-class="opacity-0 translate-y-10 scale-95"
     >
         <div v-if="show" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 z-[100] w-full max-w-md px-4">
-            <div class="rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-4 flex items-center gap-3 border backdrop-blur-2xl"
+            <div
+                class="rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-4 flex items-center gap-3 border backdrop-blur-2xl"
+                :role="type === 'error' ? 'alert' : 'status'"
+                :aria-live="type === 'error' ? 'assertive' : 'polite'"
                 :class="{
                     'bg-red-950/80 border-red-500/50 text-red-50': type === 'error',
                     'bg-green-950/80 border-green-500/50 text-green-50': type === 'success',
@@ -56,7 +59,7 @@ onUnmounted(() => {
                     {{ message }}
                 </div>
                 
-                <button @click="emit('close')" class="shrink-0 opacity-50 hover:opacity-100 transition-opacity p-1">
+                <button @click="emit('close')" aria-label="Dismiss notification" class="shrink-0 opacity-50 hover:opacity-100 transition-opacity p-1">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>

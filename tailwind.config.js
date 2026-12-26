@@ -18,13 +18,16 @@ export default {
             },
             colors: {
                 forest: {
-                    dark: '#0e1410',
-                    card: '#16201a',
-                    border: '#233329',
+                    dark: '#101512',
+                    card: '#171e1a',
+                    border: '#2d3a32',
+                    oled: '#000000',
+                    surface: '#171e1a',
+                    deep: '#126443',
                 },
                 brand: {
-                    DEFAULT: '#1ed760',
-                    hover: '#1db954',
+                    DEFAULT: '#167a52',
+                    hover: '#126443',
                 }
             }
         },

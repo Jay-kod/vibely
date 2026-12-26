@@ -17,12 +17,17 @@ class AdminAuthController extends Controller
      */
     public function create(): Response|\Illuminate\Http\RedirectResponse
     {
-        if (Auth::check() && in_array(Auth::user()->role, ['admin', 'super_admin'])) {
-            return redirect()->route('admin.dashboard');
+        if (Auth::check()) {
+            return Auth::user()->isAdmin()
+                ? redirect()->route('admin.dashboard')
+                : redirect()->route('user.dashboard');
         }
 
         return Inertia::render('Auth/AdminLogin', [
             'status' => session('status'),
+            'demoCredentials' => app()->environment('local') && config('demo.enabled')
+                ? ['email' => config('demo.admin.email'), 'password' => config('demo.admin.password')]
+                : null,
         ]);
     }
 
@@ -31,24 +36,12 @@ class AdminAuthController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        $request->authenticate();
-
-        $user = Auth::user();
-
-        // Only allow admin/super_admin roles
-        if (!in_array($user->role, ['admin', 'super_admin'])) {
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            return back()->withErrors([
-                'email' => 'This account does not have admin privileges.',
-            ]);
-        }
+        $request->authenticate(['role' => ['admin', 'super_admin']]);
 
         $request->session()->regenerate();
+        $request->session()->forget('url.intended');
 
-        return redirect()->intended(route('admin.dashboard', absolute: false));
+        return redirect()->route('admin.dashboard');
     }
 
     /**

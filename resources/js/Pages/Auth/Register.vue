@@ -2,6 +2,7 @@
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
+import PasswordInput from '@/Components/PasswordInput.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -31,12 +32,12 @@ const submit = () => {
 
         <form @submit.prevent="submit">
             <div>
-                <InputLabel for="name" value="Name" />
+                <InputLabel for="name" value="Name" class="text-gray-300" />
 
                 <TextInput
                     id="name"
                     type="text"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full rounded-xl border-forest-border bg-forest-card text-white placeholder-gray-500"
                     v-model="form.name"
                     required
                     autofocus
@@ -47,12 +48,12 @@ const submit = () => {
             </div>
 
             <div class="mt-4">
-                <InputLabel for="email" value="Email" />
+                <InputLabel for="email" value="Email" class="text-gray-300" />
 
                 <TextInput
                     id="email"
                     type="email"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full rounded-xl border-forest-border bg-forest-card text-white placeholder-gray-500"
                     v-model="form.email"
                     required
                     autocomplete="username"
@@ -62,12 +63,11 @@ const submit = () => {
             </div>
 
             <div class="mt-4">
-                <InputLabel for="password" value="Password" />
+                <InputLabel for="password" value="Password" class="text-gray-300" />
 
-                <TextInput
+                <PasswordInput
                     id="password"
-                    type="password"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full rounded-xl border-forest-border bg-forest-card text-white placeholder-gray-500"
                     v-model="form.password"
                     required
                     autocomplete="new-password"
@@ -80,12 +80,12 @@ const submit = () => {
                 <InputLabel
                     for="password_confirmation"
                     value="Confirm Password"
+                    class="text-gray-300"
                 />
 
-                <TextInput
+                <PasswordInput
                     id="password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full rounded-xl border-forest-border bg-forest-card text-white placeholder-gray-500"
                     v-model="form.password_confirmation"
                     required
                     autocomplete="new-password"

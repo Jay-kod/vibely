@@ -61,7 +61,7 @@ const selectSong = async (track) => {
     
     try {
         // Fetch full enriched data
-        const response = await axios.get(route('user.search.show', track.spotify_id || track.itunes_id || track.lastfm_id || 'custom'), {
+        const response = await axios.get(route('user.search.show', track.spotify_id || track.itunes_id || track.deezer_id || track.lastfm_id || 'custom'), {
             params: {
                 source: track.source,
                 title: track.title,
@@ -101,7 +101,7 @@ const selectSong = async (track) => {
             song: songData.title,
             artist: songData.artist,
             source: track.source,
-            external_id: track.spotify_id || track.itunes_id || track.lastfm_id || null,
+            external_id: track.spotify_id || track.itunes_id || track.deezer_id || track.lastfm_id || null,
             album: songData.album,
             album_art: songData.album_art,
             duration_ms: songData.duration_ms,
@@ -130,7 +130,7 @@ const selectSong = async (track) => {
 
         <div class="max-w-7xl mx-auto pb-12">
             
-            <div class="bg-white dark:bg-forest-card rounded-2xl shadow-sm border border-gray-100 dark:border-forest-border p-6 sm:p-8 mb-8">
+            <div class="vibely-panel p-6 sm:p-8 mb-8">
                 <h2 class="text-2xl font-black text-gray-900 dark:text-white tracking-tight mb-2">Upcoming Songs</h2>
                 <p class="text-gray-500 dark:text-gray-400 mb-8">Get ready for these upcoming releases.</p>
 
@@ -280,7 +280,7 @@ const selectSong = async (track) => {
                 </div>
             </div>
             <h3 class="text-2xl font-black text-gray-900 dark:text-white tracking-tight mb-2">Analyzing Track</h3>
-            <p class="text-gray-500 dark:text-gray-400 font-medium animate-pulse">Extracting metadata & preparing AI insights...</p>
+            <p class="text-[var(--vibely-text-muted)] font-medium animate-pulse">Preparing track metadata and SongCard context...</p>
         </div>
 
     </AuthenticatedLayout>

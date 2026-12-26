@@ -14,8 +14,9 @@ class CheckSuspended
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user() && $request->user()->is_suspended) {
+            $loginRoute = $request->user()->isAdmin() ? 'admin.login' : 'user.login';
             auth()->logout();
-            return redirect()->route('login')->withErrors([
+            return redirect()->route($loginRoute)->withErrors([
                 'email' => 'Your account has been suspended. Please contact support.',
             ]);
         }

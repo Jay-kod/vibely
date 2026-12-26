@@ -24,8 +24,17 @@ class SystemSettingsController extends Controller
     {
         $validated = $request->validate([
             'free_daily_card_limit' => 'required|integer|min:1|max:100',
+            'premium_daily_card_limit' => 'sometimes|integer|min:1|max:10000',
             'maintenance_mode' => 'required|in:true,false',
             'ai_model' => 'required|string',
+            'ai_primary_provider' => 'nullable|in:gemini,openai',
+            'ai_fallback_provider' => 'nullable|in:gemini,openai',
+            'gemini_model' => 'nullable|string|max:100',
+            'openai_model' => 'nullable|string|max:100',
+            'ai_assistant_enabled' => 'required|in:true,false',
+            'ai_playlist_proposals_enabled' => 'required|in:true,false',
+            'ai_songcard_enabled' => 'required|in:true,false',
+            'ai_daily_request_limit' => 'required|integer|min:1|max:1000',
             'watermark_enabled' => 'required|in:true,false',
             'watermark_text' => 'nullable|string|max:50',
         ]);

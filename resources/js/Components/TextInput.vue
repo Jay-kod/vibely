@@ -19,7 +19,7 @@ defineExpose({ focus: () => input.value.focus() });
 
 <template>
     <input
-        class="rounded-md border-gray-300 dark:border-forest-border dark:bg-forest-card dark:text-white shadow-sm focus:border-brand focus:ring-brand"
+        class="w-full rounded-xl border border-[var(--vibely-border)] bg-[var(--vibely-surface)] px-3.5 py-2.5 text-sm text-[var(--vibely-text)] shadow-sm placeholder:text-[var(--vibely-text-muted)] focus:border-[var(--vibely-primary)] focus:ring-2 focus:ring-[var(--vibely-primary)]/20"
         v-model="model"
         ref="input"
     />

@@ -20,13 +20,22 @@ const markAllAsRead = () => {
         router.reload({ only: ['auth'] });
     });
 };
+
+const markAsRead = (notificationId) => {
+    const endpoint = props.admin
+        ? route('admin.notifications.mark-single-read', notificationId)
+        : route('user.notifications.mark-single-read', notificationId);
+    axios.post(endpoint).then(() => {
+        router.reload({ only: ['auth'] });
+    });
+};
 </script>
 
 <template>
     <div class="relative">
         <Dropdown align="right" width="80">
             <template #trigger>
-                <button type="button" class="relative p-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none transition-colors rounded-full hover:bg-gray-100 dark:hover:bg-forest-border">
+                <button type="button" class="relative p-2 text-[var(--vibely-text-muted)] hover:text-[var(--vibely-primary)] focus:outline-none transition-colors rounded-full hover:bg-[var(--vibely-surface-alt)]">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
                     </svg>
@@ -38,7 +47,7 @@ const markAllAsRead = () => {
             </template>
 
             <template #content>
-                <div class="dark:bg-forest-card border border-gray-100 dark:border-forest-border rounded-md shadow-lg overflow-hidden py-1 w-80">
+                <div class="bg-[var(--vibely-surface)] dark:bg-forest-card border border-gray-100 dark:border-forest-border rounded-2xl shadow-lg overflow-hidden py-1 w-80">
                     <div class="px-4 py-3 border-b border-gray-100 dark:border-forest-border flex justify-between items-center bg-gray-50 dark:bg-forest-card/50">
                         <h3 class="text-sm font-bold text-gray-900 dark:text-white">Notifications</h3>
                         <button v-if="count > 0" @click="markAllAsRead" class="text-xs text-brand hover:text-brand-hover font-medium">
@@ -52,7 +61,7 @@ const markAllAsRead = () => {
                         </div>
                         
                         <div v-else>
-                            <a v-for="notification in notifications" :key="notification.id" :href="notification.data.link" class="block px-4 py-3 hover:bg-gray-50 dark:hover:bg-forest-border border-b border-gray-100 dark:border-forest-border/50 last:border-0 transition-colors">
+                            <button v-for="notification in notifications" :key="notification.id" type="button" @click="markAsRead(notification.id)" class="block w-full px-4 py-3 text-left hover:bg-[var(--vibely-surface-alt)] border-b border-[var(--vibely-border)] last:border-0 transition-colors">
                                 <div class="flex items-start gap-3">
                                     <div class="flex-shrink-0 mt-0.5">
                                         <div v-if="notification.data.type === 'success'" class="w-2 h-2 mt-1.5 rounded-full bg-brand"></div>
@@ -65,7 +74,7 @@ const markAllAsRead = () => {
                                         <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ notification.data.message }}</p>
                                     </div>
                                 </div>
-                            </a>
+                            </button>
                         </div>
 
                         <div class="p-2 border-t border-gray-100 dark:border-forest-border bg-gray-50 dark:bg-forest-card/50 text-center">

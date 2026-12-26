@@ -2,6 +2,7 @@
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
+import PasswordInput from '@/Components/PasswordInput.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, useForm } from '@inertiajs/vue3';
@@ -15,6 +16,10 @@ const props = defineProps({
         type: String,
         required: true,
     },
+    area: {
+        type: String,
+        default: 'user',
+    },
 });
 
 const form = useForm({
@@ -25,7 +30,7 @@ const form = useForm({
 });
 
 const submit = () => {
-    form.post(route('user.password.store'), {
+    form.post(route(`${props.area}.password.store`), {
         onFinish: () => form.reset('password', 'password_confirmation'),
     });
 };
@@ -37,12 +42,12 @@ const submit = () => {
 
         <form @submit.prevent="submit">
             <div>
-                <InputLabel for="email" value="Email" />
+                <InputLabel for="email" value="Email" class="text-[var(--vibely-text-muted)]" />
 
                 <TextInput
                     id="email"
                     type="email"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full rounded-xl border-[var(--vibely-border)] bg-[var(--vibely-surface)] text-[var(--vibely-text)]"
                     v-model="form.email"
                     required
                     autofocus
@@ -53,12 +58,11 @@ const submit = () => {
             </div>
 
             <div class="mt-4">
-                <InputLabel for="password" value="Password" />
+                <InputLabel for="password" value="Password" class="text-[var(--vibely-text-muted)]" />
 
-                <TextInput
+                <PasswordInput
                     id="password"
-                    type="password"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full rounded-xl border-[var(--vibely-border)] bg-[var(--vibely-surface)] text-[var(--vibely-text)]"
                     v-model="form.password"
                     required
                     autocomplete="new-password"
@@ -71,12 +75,12 @@ const submit = () => {
                 <InputLabel
                     for="password_confirmation"
                     value="Confirm Password"
+                    class="text-[var(--vibely-text-muted)]"
                 />
 
-                <TextInput
+                <PasswordInput
                     id="password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full rounded-xl border-[var(--vibely-border)] bg-[var(--vibely-surface)] text-[var(--vibely-text)]"
                     v-model="form.password_confirmation"
                     required
                     autocomplete="new-password"

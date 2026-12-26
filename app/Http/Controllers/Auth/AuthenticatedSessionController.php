@@ -21,6 +21,9 @@ class AuthenticatedSessionController extends Controller
         return Inertia::render('Auth/Login', [
             'canResetPassword' => Route::has('user.password.request'),
             'status' => session('status'),
+            'demoCredentials' => app()->environment('local') && config('demo.enabled')
+                ? ['email' => config('demo.user.email'), 'password' => config('demo.user.password')]
+                : null,
         ]);
     }
 
@@ -29,16 +32,12 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        $request->authenticate();
+        $request->authenticate(['role' => 'user']);
 
         $request->session()->regenerate();
+        $request->session()->forget('url.intended');
 
-        $user = Auth::user();
-        if ($user->role === 'admin' || $user->role === 'super_admin') {
-            return redirect()->intended(route('admin.dashboard', absolute: false));
-        }
-
-        return redirect()->intended(route('user.dashboard', absolute: false));
+        return redirect()->route('user.dashboard');
     }
 
     /**

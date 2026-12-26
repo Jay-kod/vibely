@@ -11,6 +11,17 @@ const props = defineProps({
 
 const search = ref(props.filters.search || '');
 
+const accessSourceLabel = (user) => {
+    if (user.entitlement_source === 'both') return 'Paid + Manual';
+    if (user.entitlement_source === 'manual') return 'Manual Grant';
+    if (user.subscription_status === 'revoked') return 'Paid · Revoked';
+    if (user.subscription_in_grace) return 'Paid · Grace';
+    if (user.subscription_canceling && user.plan === 'premium') return 'Paid · Canceling';
+    if (user.entitlement_source === 'subscription') return 'Paid · Active';
+    if (user.subscription_status === 'expired') return 'Paid · Expired';
+    return 'Free';
+};
+
 watch(search, debounce(function (value) {
     router.get(route('admin.users.index'), { search: value }, {
         preserveState: true,
@@ -27,14 +38,10 @@ watch(search, debounce(function (value) {
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">User Management</h2>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="pb-8">
+            <div class="max-w-7xl mx-auto space-y-6">
                 
-                <div v-if="$page.props.flash?.success" class="bg-green-50 border border-green-200 text-green-700 p-4 rounded-xl font-medium">
-                    ✅ {{ $page.props.flash.success }}
-                </div>
-
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div class="vibely-panel p-6">
                     <div class="flex justify-between items-center mb-6">
                         <input 
                             v-model="search"
@@ -50,7 +57,9 @@ watch(search, debounce(function (value) {
                                 <tr class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-y border-gray-200">
                                     <th class="p-4 font-semibold">Name</th>
                                     <th class="p-4 font-semibold">Email</th>
+                                    <th class="p-4 font-semibold">Email verification</th>
                                     <th class="p-4 font-semibold">Plan</th>
+                                    <th class="p-4 font-semibold">Access Source</th>
                                     <th class="p-4 font-semibold">Status</th>
                                     <th class="p-4 font-semibold text-right">Actions</th>
                                 </tr>
@@ -60,8 +69,24 @@ watch(search, debounce(function (value) {
                                     <td class="p-4 font-medium text-gray-900">{{ user.name }}</td>
                                     <td class="p-4 text-gray-500">{{ user.email }}</td>
                                     <td class="p-4">
+                                        <span
+                                            class="rounded-full px-2 py-1 text-xs font-bold"
+                                            :class="user.email_verified ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'"
+                                        >
+                                            {{ user.email_verified ? 'Verified' : 'Unverified' }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4">
                                         <span class="text-xs font-bold px-2 py-1 rounded-full uppercase" :class="user.plan === 'premium' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-800'">
                                             {{ user.plan }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4">
+                                        <span
+                                            class="text-xs font-semibold px-2 py-1 rounded-full"
+                                            :class="user.subscription_status === 'revoked' ? 'bg-red-100 text-red-700' : (user.subscription_in_grace ? 'bg-amber-100 text-amber-800' : (user.entitlement_source === 'manual' ? 'bg-indigo-100 text-indigo-800' : (user.entitlement_source === 'subscription' || user.entitlement_source === 'both' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600')))"
+                                        >
+                                            {{ accessSourceLabel(user) }}
                                         </span>
                                     </td>
                                     <td class="p-4">

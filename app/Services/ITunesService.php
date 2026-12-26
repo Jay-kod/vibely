@@ -3,9 +3,130 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class ITunesService
 {
+    public function getCountryTopSongs(string $country, int $limit = 20): array
+    {
+        $limit = max(1, min(50, $limit));
+        $country = strtolower($country);
+        $sourceUrl = "https://rss.marketingtools.apple.com/api/v2/{$country}/music/most-played/{$limit}/songs.json";
+
+        try {
+            $response = Http::connectTimeout(3)->timeout(8)->get($sourceUrl);
+        } catch (\Illuminate\Http\Client\ConnectionException $exception) {
+            Log::warning('Apple Music country chart request failed.', [
+                'country' => $country,
+                'exception' => $exception::class,
+            ]);
+
+            return [
+                'available' => false,
+                'source' => 'Apple Music Top Songs',
+                'source_url' => $sourceUrl,
+                'updated_at' => null,
+                'checked_at' => now()->toIso8601String(),
+                'tracks' => [],
+                'message' => 'Apple Music country charts could not be reached. Check the application server internet connection and retry.',
+            ];
+        }
+
+        $results = $response->json('feed.results');
+        if (!$response->successful() || !is_array($results)) {
+            Log::warning('Apple Music country chart returned an invalid response.', [
+                'country' => $country,
+                'status' => $response->status(),
+            ]);
+
+            return [
+                'available' => false,
+                'source' => 'Apple Music Top Songs',
+                'source_url' => $sourceUrl,
+                'updated_at' => null,
+                'checked_at' => now()->toIso8601String(),
+                'tracks' => [],
+                'message' => 'Apple Music did not return a usable country chart. Please retry later.',
+            ];
+        }
+
+        $tracks = [];
+        foreach (array_slice($results, 0, $limit) as $index => $track) {
+            if (empty($track['name']) || empty($track['artistName'])) {
+                continue;
+            }
+
+            $artwork = $track['artworkUrl100'] ?? null;
+            $artworkParts = is_string($artwork) ? parse_url($artwork) : false;
+            $artworkHost = is_array($artworkParts) ? strtolower($artworkParts['host'] ?? '') : '';
+            if (($artworkParts['scheme'] ?? null) !== 'https'
+                || !($artworkHost === 'mzstatic.com' || str_ends_with($artworkHost, '.mzstatic.com'))) {
+                $artwork = null;
+            } else {
+                $artwork = preg_replace('/\/\d+x\d+bb\./', '/600x600bb.', $artwork);
+            }
+            $trackUrl = $track['url'] ?? null;
+            $trackParts = is_string($trackUrl) ? parse_url($trackUrl) : false;
+            $trackHost = is_array($trackParts) ? strtolower($trackParts['host'] ?? '') : '';
+
+            $tracks[] = [
+                'source' => 'itunes',
+                'title' => $track['name'],
+                'artist' => $track['artistName'],
+                'album' => '',
+                'album_art' => $artwork,
+                'release_year' => isset($track['releaseDate']) ? (int) substr($track['releaseDate'], 0, 4) : null,
+                'duration_ms' => 0,
+                'itunes_id' => $track['id'] ?? null,
+                'rank' => $index + 1,
+                'chart_url' => ($trackParts['scheme'] ?? null) === 'https' && $trackHost === 'music.apple.com'
+                    ? $trackUrl
+                    : null,
+            ];
+        }
+
+        return [
+            'available' => true,
+            'source' => 'Apple Music Top Songs',
+            'source_url' => $sourceUrl,
+            'updated_at' => $response->json('feed.updated'),
+            'checked_at' => now()->toIso8601String(),
+            'tracks' => $tracks,
+            'message' => null,
+        ];
+    }
+
+    public function getTrackDetails(string $trackId): ?array
+    {
+        try {
+            $response = Http::timeout(5)->get('https://itunes.apple.com/lookup', [
+                'id' => $trackId,
+                'entity' => 'song',
+            ]);
+
+            $track = $response->successful() ? $response->json('results.0') : null;
+            if (!$track) {
+                return null;
+            }
+
+            return [
+                'title' => $track['trackName'] ?? '',
+                'artist' => $track['artistName'] ?? '',
+                'album' => $track['collectionName'] ?? '',
+                'album_art' => str_replace('100x100', '600x600', $track['artworkUrl100'] ?? ''),
+                'genre' => $track['primaryGenreName'] ?? '',
+                'duration_ms' => $track['trackTimeMillis'] ?? 0,
+                'release_year' => isset($track['releaseDate']) ? (int) substr($track['releaseDate'], 0, 4) : null,
+                'preview_url' => $track['previewUrl'] ?? '',
+            ];
+        } catch (\Throwable $exception) {
+            Log::warning('iTunes track lookup failed.', [
+                'exception' => $exception::class,
+            ]);
+            return null;
+        }
+    }
+
     /**
      * Search iTunes to fetch high quality artwork and track info.
      * No API key required.

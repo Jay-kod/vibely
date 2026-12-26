@@ -22,12 +22,12 @@ const props = defineProps({
         <div class="relative overflow-hidden bg-white dark:bg-forest-dark transition-colors duration-300">
             <div class="max-w-7xl mx-auto px-6 pt-20 pb-24 text-center relative z-10">
                 <h1 class="text-5xl md:text-7xl font-black text-gray-900 dark:text-white tracking-tight mb-6">
-                    Stop posting boring <br class="hidden md:block">
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand via-green-400 to-emerald-500">Spotify screenshots.</span>
+                    Turn music discovery into <br class="hidden md:block">
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand via-green-400 to-emerald-500">polished music stories.</span>
                 </h1>
                 
                 <p class="mt-4 max-w-2xl text-xl text-gray-500 dark:text-gray-400 mx-auto mb-10">
-                    Search any song. Pull real BPM, Key, and Stream stats instantly. Generate a beautiful, viral-ready card for TikTok, Instagram, or X in seconds.
+                    Search music across integrated providers, create polished SongCards, and coordinate Spotify playlists in one workspace.
                 </p>
 
                 <div class="flex justify-center gap-4">
@@ -51,12 +51,12 @@ const props = defineProps({
                     <div class="text-center bg-white dark:bg-forest-card p-8 rounded-3xl border border-gray-100 dark:border-forest-border shadow-sm">
                         <div class="w-14 h-14 rounded-2xl bg-brand/10 flex items-center justify-center text-2xl mx-auto mb-4">🔍</div>
                         <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Instant Data</h3>
-                        <p class="text-gray-500 dark:text-gray-400">We query Spotify, Last.fm, and iTunes to pull accurate metadata, stream counts, and listener stats instantly.</p>
+                        <p class="text-gray-500 dark:text-gray-400">We query available Spotify, Last.fm, and iTunes endpoints for track metadata and release information.</p>
                     </div>
                     <div class="text-center bg-white dark:bg-forest-card p-8 rounded-3xl border border-gray-100 dark:border-forest-border shadow-sm">
                         <div class="w-14 h-14 rounded-2xl bg-brand/10 flex items-center justify-center text-2xl mx-auto mb-4">✨</div>
                         <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">AI Enriched</h3>
-                        <p class="text-gray-500 dark:text-gray-400">Missing BPM or Key? Our Claude AI engine estimates musical data and generates hooky social media captions.</p>
+                        <p class="text-gray-500 dark:text-gray-400">Gemini provides music assistance with OpenAI fallback, and generates polished social media captions.</p>
                     </div>
                     <div class="text-center bg-white dark:bg-forest-card p-8 rounded-3xl border border-gray-100 dark:border-forest-border shadow-sm">
                         <div class="w-14 h-14 rounded-2xl bg-brand/10 flex items-center justify-center text-2xl mx-auto mb-4">🎨</div>

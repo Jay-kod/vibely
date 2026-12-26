@@ -1,5 +1,5 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { useCardStore } from '@/Stores/useCardStore';
 import PlatformSwitcher from '@/Components/PlatformSwitcher.vue';
@@ -7,7 +7,7 @@ import ThemePicker from '@/Components/ThemePicker.vue';
 import SongCardPreview from '@/Components/SongCardPreview.vue';
 import AudioTrimmer from '@/Components/AudioTrimmer.vue';
 import ToastNotification from '@/Components/ToastNotification.vue';
-import { ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import axios from 'axios';
 import html2canvas from 'html2canvas';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
@@ -15,11 +15,33 @@ import { fetchFile } from '@ffmpeg/util';
 import { audioBufferToWav } from '@/utils/audio';
 import confetti from 'canvas-confetti';
 
+const props = defineProps({
+    requiresCatalogConnection: {
+        type: Boolean,
+        default: false,
+    },
+});
+
+const page = usePage();
+const entitlement = computed(() => page.props.auth?.entitlement || null);
+const aiCaptionLocked = computed(() => entitlement.value?.features?.ai_caption === false);
+const stemSplittingLocked = computed(() => entitlement.value?.features?.stem_splitting === false);
+
 const store = useCardStore();
 const isGeneratingCaption = ref(false);
 const isExporting = ref(false);
+const isCheckingConnections = ref(false);
 const audioClipData = ref(null);
 const exportFormat = ref('png'); // 'png', 'jpeg', 'video'
+const connectionReadiness = ref({
+    required: props.requiresCatalogConnection,
+    ready: !props.requiresCatalogConnection,
+    providers: {},
+    directions: [],
+});
+const isConnectionBlocked = computed(() => connectionReadiness.value.required
+    && (!connectionReadiness.value.ready || isCheckingConnections.value));
+const canExport = computed(() => store.hasSong && !isExporting.value && !isConnectionBlocked.value);
 
 // Toast state
 const toast = ref({
@@ -31,6 +53,46 @@ const toast = ref({
 const showToast = (message, type = 'error') => {
     toast.value = { show: true, message, type };
 };
+
+const checkConnections = async () => {
+    if (!props.requiresCatalogConnection) return;
+
+    isCheckingConnections.value = true;
+    try {
+        const response = await axios.get(route('user.card.readiness'));
+        connectionReadiness.value = response.data;
+    } catch (error) {
+        console.error('Failed to check card creation connections:', error);
+        connectionReadiness.value = {
+            required: true,
+            ready: false,
+            message: 'Connection status could not be verified.',
+            providers: {},
+            directions: [
+                'Check the application server database and outbound internet connection, then recheck.',
+                'Ask an administrator to verify Spotify under Admin > API Integrations.',
+                'The application server must be able to reach itunes.apple.com; iTunes Search does not require an API key.',
+            ],
+        };
+    } finally {
+        isCheckingConnections.value = false;
+    }
+};
+
+const connectionStatusClasses = (status) => ({
+    connected: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    unavailable: 'bg-red-500/10 text-red-700 dark:text-red-300',
+    not_configured: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+}[status] ?? 'bg-gray-500/10 text-gray-600 dark:text-gray-300');
+
+const connectionStatusLabel = (status) => ({
+    connected: 'Connected',
+    unavailable: 'Unavailable',
+    not_configured: 'Not configured',
+    not_required: 'Optional',
+}[status] ?? 'Not checked');
+
+onMounted(checkConnections);
 
 const generateAICaption = async () => {
     if (!store.hasSong) return showToast('Please search and select a song first.', 'info');
@@ -44,8 +106,12 @@ const generateAICaption = async () => {
             genre: store.song.genre,
             release_year: store.song.releaseYear,
         });
-        store.setCaption(response.data.caption, true);
-        showToast('AI caption generated successfully!', 'success');
+        store.setCaption(response.data.caption, Boolean(response.data.is_ai));
+        if (response.data.premium_required) {
+            showToast(response.data.message || 'AI captions require Premium. Inserted a fallback caption instead.', 'info');
+        } else {
+            showToast(response.data.is_ai ? 'AI caption generated successfully!' : 'Fallback caption inserted.', 'success');
+        }
     } catch (error) {
         console.error(error);
         showToast('Failed to generate caption.');
@@ -84,6 +150,13 @@ const onClipReady = (clipInfo) => {
 
 const exportCard = async () => {
     if (!store.hasSong) return showToast('Please search and select a song first.', 'info');
+    if (isConnectionBlocked.value) {
+        return showToast(
+            connectionReadiness.value.message
+                || 'A song search provider must be connected before your first card can be created.',
+            'error'
+        );
+    }
     
     isExporting.value = true;
     try {
@@ -158,6 +231,9 @@ const exportCard = async () => {
     } catch (error) {
         console.error('Export failed:', error);
         if (error.response && error.response.status === 429) {
+            showToast(error.response.data.error, 'error');
+        } else if (error.response?.status === 503 && error.response.data?.setup) {
+            connectionReadiness.value = error.response.data.setup;
             showToast(error.response.data.error, 'error');
         } else if (error.message && error.message.includes('tainted')) {
             showToast('Export failed: Album art image blocked by browser security. Try selecting a different song.', 'error');
@@ -287,15 +363,166 @@ const exportVideo = async (cardCanvas) => {
         />
 
         <template #header>
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">Card Editor</h2>
+            <h2 class="font-semibold text-xl text-[var(--vibely-text)] leading-tight">Card Editor</h2>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+        <div class="pb-8">
+            <div class="max-w-7xl mx-auto">
+                <div class="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-brand">Vibely Studio</p>
+                        <h1 class="mt-2 text-3xl font-black tracking-tight text-[var(--vibely-text)] sm:text-4xl">
+                            Make this track yours
+                        </h1>
+                        <p class="mt-2 max-w-2xl text-sm text-[var(--vibely-text-muted)]">
+                            Shape the artwork, caption, and format, then export a share-ready music card.
+                        </p>
+                    </div>
+                    <Link
+                        :href="route('user.search')"
+                        class="vibely-secondary-button self-start sm:self-auto"
+                    >
+                        Choose a different song
+                    </Link>
+                </div>
+
+                <div class="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="vibely-panel flex items-center gap-3 p-4">
+                        <span
+                            class="flex h-9 w-9 items-center justify-center rounded-full text-sm font-black"
+                            :class="store.hasSong ? 'bg-brand/10 text-brand' : 'bg-gray-100 text-gray-500 dark:bg-white/10'"
+                        >01</span>
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-[var(--vibely-text-muted)]">Step 1</p>
+                            <p class="font-bold text-[var(--vibely-text)]">{{ store.hasSong ? store.song.title : 'Choose a song' }}</p>
+                        </div>
+                    </div>
+                    <div class="vibely-panel flex items-center gap-3 p-4">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand/10 text-sm font-black text-brand">02</span>
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-[var(--vibely-text-muted)]">Step 2</p>
+                            <p class="font-bold text-[var(--vibely-text)]">Customize your card</p>
+                        </div>
+                    </div>
+                    <div class="vibely-panel flex items-center gap-3 p-4">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-sm font-black text-gray-500 dark:bg-white/10">03</span>
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-[var(--vibely-text-muted)]">Step 3</p>
+                            <p class="font-bold text-[var(--vibely-text)]">Export and share</p>
+                        </div>
+                    </div>
+                </div>
+
+                <section
+                    v-if="connectionReadiness.required"
+                    class="vibely-panel mb-8 overflow-hidden"
+                    aria-live="polite"
+                >
+                    <div class="flex flex-col gap-4 border-b border-gray-100 p-5 dark:border-forest-border sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex items-start gap-3">
+                            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand/10 text-lg text-brand">↗</span>
+                            <div>
+                                <h2 class="font-bold text-[var(--vibely-text)]">First-card connection check</h2>
+                                <p class="mt-1 text-sm text-[var(--vibely-text-muted)]">
+                                    At least one song search provider must be reachable before your first card can be saved.
+                                </p>
+                            </div>
+                        </div>
+                        <span
+                            class="self-start rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider sm:self-auto"
+                            :class="isCheckingConnections
+                                ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                                : connectionReadiness.ready
+                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'"
+                        >
+                            {{ isCheckingConnections ? 'Checking' : connectionReadiness.ready ? 'Ready' : 'Action needed' }}
+                        </span>
+                    </div>
+
+                    <div v-if="isCheckingConnections" class="p-5 text-sm text-[var(--vibely-text-muted)]" role="status">
+                        Checking available song search providers...
+                    </div>
+
+                    <div v-else class="p-5">
+                        <div v-if="Object.keys(connectionReadiness.providers).length" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div
+                                v-for="(provider, key) in connectionReadiness.providers"
+                                :key="key"
+                                class="rounded-xl border border-gray-100 p-4 dark:border-forest-border"
+                            >
+                                <div class="flex items-center justify-between gap-2">
+                                    <h3 class="font-bold text-[var(--vibely-text)]">{{ provider.name }}</h3>
+                                    <span
+                                        class="rounded-full px-2 py-1 text-[10px] font-bold uppercase"
+                                        :class="connectionStatusClasses(provider.status)"
+                                    >
+                                        {{ connectionStatusLabel(provider.status) }}
+                                    </span>
+                                </div>
+                                <p class="mt-2 text-xs leading-relaxed text-[var(--vibely-text-muted)]">{{ provider.message }}</p>
+                            </div>
+                        </div>
+
+                        <div
+                            v-if="!connectionReadiness.ready"
+                            class="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4"
+                            role="alert"
+                        >
+                            <h3 class="font-bold text-[var(--vibely-text)]">
+                                {{ connectionReadiness.message || 'No song search provider is ready.' }}
+                            </h3>
+                            <p class="mt-1 text-sm text-[var(--vibely-text-muted)]">
+                                Fix one of the options below, then recheck. AI captions and personal Spotify sign-in are not required to create a card.
+                            </p>
+                            <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-[var(--vibely-text-muted)]">
+                                <li v-for="(direction, index) in connectionReadiness.directions" :key="index">
+                                    {{ direction }}
+                                </li>
+                            </ol>
+                            <a
+                                href="https://developer.spotify.com/dashboard"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="mt-4 inline-flex text-sm font-bold text-brand hover:text-brand-hover"
+                            >
+                                Open Spotify Developer Dashboard →
+                            </a>
+                            <button
+                                type="button"
+                                :disabled="isCheckingConnections"
+                                class="vibely-secondary-button mt-4 w-full sm:ml-4 sm:mt-0 sm:w-auto"
+                                @click="checkConnections"
+                            >
+                                Recheck connections
+                            </button>
+                        </div>
+
+                        <p v-else class="mt-4 text-sm text-emerald-700 dark:text-emerald-300">
+                            A song search provider is responding. Optional AI services can still be unavailable; captions have a fallback.
+                        </p>
+                    </div>
+                </section>
+
+                <div
+                    v-if="!store.hasSong"
+                    class="vibely-panel mb-8 flex flex-col gap-4 border-brand/20 p-5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                    <div>
+                        <h2 class="font-bold text-[var(--vibely-text)]">Choose a track to get started</h2>
+                        <p class="mt-1 text-sm text-[var(--vibely-text-muted)]">
+                            Search for a song first; its details will fill the preview and card editor.
+                        </p>
+                    </div>
+                    <Link :href="route('user.search')" class="vibely-primary-button whitespace-nowrap">
+                        Search songs
+                    </Link>
+                </div>
+
                 <div class="flex flex-col lg:flex-row gap-8">
                     
                     <!-- Left: Editor Controls -->
-                    <div class="w-full lg:w-1/2 bg-white dark:bg-forest-card rounded-2xl shadow-sm border border-gray-100 dark:border-forest-border p-6">
+                    <div class="w-full lg:w-1/2 vibely-panel p-6">
                         
                         <PlatformSwitcher />
                         <hr class="my-6 border-gray-100 dark:border-forest-border" />
@@ -335,13 +562,20 @@ const exportVideo = async (cardCanvas) => {
                                     <button 
                                         @click="generateAICaption" 
                                         :disabled="isGeneratingCaption || !store.hasSong"
-                                        class="text-xs font-bold text-brand bg-brand/10 hover:bg-brand/20 py-1 px-3 rounded-full flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        class="text-xs font-bold py-1 px-3 rounded-full flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        :class="aiCaptionLocked ? 'text-amber-700 dark:text-amber-300 bg-amber-500/15 hover:bg-amber-500/25' : 'text-brand bg-brand/10 hover:bg-brand/20'"
+                                        :title="aiCaptionLocked ? 'AI captions require Premium — click to insert a free fallback caption' : 'Generate an AI caption'"
                                     >
                                         <span v-if="isGeneratingCaption" class="animate-spin">⏳</span>
+                                        <span v-else-if="aiCaptionLocked">🔒</span>
                                         <span v-else>✨</span>
-                                        AI Write
+                                        {{ aiCaptionLocked ? 'Fallback Caption' : 'AI Write' }}
                                     </button>
                                 </div>
+                            </div>
+                            <div v-if="aiCaptionLocked" class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
+                                <span>AI captions are a Premium feature. Free accounts get starter fallback captions.</span>
+                                <Link :href="route('user.upgrade')" class="font-bold underline">Upgrade</Link>
                             </div>
                             <textarea
                                 v-model="store.caption"
@@ -370,10 +604,22 @@ const exportVideo = async (cardCanvas) => {
                         <hr class="my-6 border-gray-100 dark:border-forest-border" />
 
                         <!-- Audio Clip Editor -->
+                        <div v-if="entitlement" class="mb-4 flex items-center justify-between rounded-xl border border-[var(--vibely-border)] bg-[var(--vibely-surface-alt)] px-3 py-2 text-xs">
+                            <span class="text-[var(--vibely-text-muted)]">
+                                Daily cards today:
+                                <strong class="text-[var(--vibely-text)]">{{ entitlement.daily_card_count }} / {{ entitlement.daily_card_limit }}</strong>
+                                <span class="ml-1 uppercase text-[10px] font-bold">({{ entitlement.plan }})</span>
+                            </span>
+                            <Link v-if="!entitlement.is_premium" :href="route('user.upgrade')" class="font-bold text-brand hover:underline">
+                                Raise limit →
+                            </Link>
+                        </div>
+
                         <AudioTrimmer 
                             v-if="store.hasSong"
                             :preview-url="store.song.previewUrl"
                             :has-song="store.hasSong"
+                            :stem-locked="stemSplittingLocked"
                             @clip-ready="onClipReady"
                         />
 
@@ -397,7 +643,7 @@ const exportVideo = async (cardCanvas) => {
                                     :class="exportFormat === 'png' ? 'border-brand bg-brand/10 text-brand' : 'border-gray-200 dark:border-forest-border text-gray-500 hover:border-brand/50'"
                                 >
                                     <span class="font-bold text-sm">PNG</span>
-                                    <span class="text-[10px] opacity-70">Best Quality</span>
+                                            <span class="text-[10px] opacity-70">Best Quality</span>
                                 </button>
                                 
                                 <button 
@@ -429,8 +675,8 @@ const exportVideo = async (cardCanvas) => {
                         <div class="space-y-3">
                             <button 
                                 @click="exportCard"
-                                :disabled="isExporting || !store.hasSong"
-                                class="w-full flex items-center justify-center gap-2 bg-gray-900 dark:bg-white/10 hover:bg-black dark:hover:bg-white/20 text-white font-bold py-4 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl"
+                                :disabled="!canExport"
+                                class="w-full flex items-center justify-center gap-2 bg-gray-900 dark:bg-blue-600 hover:bg-black dark:hover:bg-blue-500 text-white font-bold py-4 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl"
                             >
                                 <span v-if="isExporting" class="animate-spin">⏳</span>
                                 <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -441,6 +687,9 @@ const exportVideo = async (cardCanvas) => {
                         </div>
                         <p v-if="!store.hasSong" class="text-xs text-center text-red-500 mt-3">
                             You must search and select a song first.
+                            <Link :href="route('user.search')" class="font-bold underline hover:text-red-600">
+                                Search songs
+                            </Link>
                         </p>
                     </div>
 

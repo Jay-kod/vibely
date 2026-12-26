@@ -15,6 +15,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,7 +36,7 @@ class SearchController extends Controller
     }
 
     /**
-     * Search across Spotify, Last.fm, and iTunes APIs
+     * Search across Spotify and public or configured catalog providers.
      */
     public function search(Request $request): JsonResponse
     {
@@ -58,8 +60,14 @@ class SearchController extends Controller
                 // 2. Fallback: iTunes
                 $itunes = new ITunesService();
                 $fetchedResults = $itunes->search($query, 5);
-                
-                // 3. Second Fallback: Last.fm
+
+                // 3. Keyless fallback: Deezer
+                if (empty($fetchedResults)) {
+                    $deezer = new DeezerService();
+                    $fetchedResults = $deezer->search($query, 5);
+                }
+
+                // 4. Optional Last.fm fallback
                 if (empty($fetchedResults)) {
                     $lastfm = new LastFmService();
                     $fetchedResults = $lastfm->search($query, 5);
@@ -79,111 +87,208 @@ class SearchController extends Controller
      */
     public function show(Request $request, string $id): JsonResponse
     {
-        $cacheKey = 'track_details_' . md5($id);
+        $validated = $request->validate([
+            'source' => ['required', 'string', 'in:spotify,itunes,deezer,lastfm'],
+            'title' => ['required', 'string', 'max:255'],
+            'artist' => ['required', 'string', 'max:255'],
+            'album' => ['nullable', 'string', 'max:255'],
+            'release_year' => ['nullable', 'integer'],
+            'duration_ms' => ['nullable', 'integer', 'min:0'],
+            'preview_url' => ['nullable', 'string', 'max:2048'],
+        ]);
 
-        $song = Cache::rememberForever($cacheKey, function () use ($request) {
-            $source = $request->get('source');
-            $title = $request->get('title');
-            $artist = $request->get('artist');
-            
-            $songData = [
-                'title' => $title,
-                'artist' => $artist,
-                'album' => $request->get('album', ''),
-                'album_art' => $request->get('album_art', ''),
-                'release_year' => $request->get('release_year'),
-                'duration_ms' => $request->get('duration_ms', 0),
-                'preview_url' => $request->get('preview_url', ''),
-                'genre' => '',
-                'bpm' => '',
-                'bpm_estimated' => false,
-                'musical_key' => '',
-                'key_estimated' => false,
-                'stream_count' => null,
-                'listener_count' => null,
-                'plain_lyrics' => null,
-                'synced_lyrics' => null,
-            ];
+        $providerData = $this->getProviderTrack($validated['source'], $id);
+        $title = $providerData['title'] ?? $validated['title'];
+        $artist = $providerData['artist'] ?? $validated['artist'];
+        $album = $providerData['album'] ?? ($validated['album'] ?? '');
+        $songData = [
+            'title' => $title,
+            'artist' => $artist,
+            'album' => $album,
+            'album_art' => $this->fetchProviderArtwork($providerData['album_art'] ?? null),
+            'release_year' => $providerData['release_year'] ?? ($validated['release_year'] ?? null),
+            'duration_ms' => $providerData['duration_ms'] ?? ($validated['duration_ms'] ?? 0),
+            'preview_url' => $providerData['preview_url'] ?? ($validated['preview_url'] ?? ''),
+            'genre' => $providerData['genre'] ?? '',
+            'bpm' => null,
+            'bpm_estimated' => false,
+            'musical_key' => null,
+            'key_estimated' => false,
+            'stream_count' => null,
+            'listener_count' => null,
+            'plain_lyrics' => null,
+            'synced_lyrics' => null,
+        ];
 
-            // Enrich with Last.fm data (Listeners & Tags/Genre)
-            $lastfm = new LastFmService();
-            $lfData = $lastfm->getTrackDetails($title, $artist);
-            if ($lfData) {
-                $songData['listener_count'] = $lfData['listeners'];
-                if (empty($songData['album']) && !empty($lfData['album'])) $songData['album'] = $lfData['album'];
-                if (!empty($lfData['tags']) && empty($songData['genre'])) {
-                    $songData['genre'] = ucfirst($lfData['tags'][0]); // Take primary tag as genre
+        // Enrich with Last.fm data (Listeners & Tags/Genre)
+        $lastfm = new LastFmService();
+        $lfData = $lastfm->getTrackDetails($title, $artist);
+        if ($lfData) {
+            $songData['listener_count'] = $lfData['listeners'];
+            if (empty($songData['album']) && !empty($lfData['album'])) $songData['album'] = $lfData['album'];
+            if (!empty($lfData['tags']) && empty($songData['genre'])) {
+                $songData['genre'] = ucfirst($lfData['tags'][0]);
+            }
+        }
+
+        // Enrich with MusicBrainz (Genre fallback)
+        if (empty($songData['genre'])) {
+            $musicbrainz = new MusicBrainzService();
+            $mbData = $musicbrainz->getTrackDetails($title, $artist);
+            if ($mbData && !empty($mbData['genre'])) {
+                $songData['genre'] = $mbData['genre'];
+            }
+        }
+
+        // Enrich with Deezer (provider-reported BPM)
+        $deezer = new DeezerService();
+        $dzData = $deezer->getTrackDetails($title, $artist);
+        if ($dzData && !empty($dzData['bpm'])) {
+            $songData['bpm'] = $dzData['bpm'];
+        }
+
+        // Enrich with LRCLIB (Lyrics)
+        $lrclib = new LrcLibService();
+        $durationSeconds = $songData['duration_ms'] ? (int) round($songData['duration_ms'] / 1000) : null;
+        $lyricsData = $lrclib->getLyrics($title, $artist, $songData['album'] ?: null, $durationSeconds);
+        if ($lyricsData && !($lyricsData['instrumental'] ?? false)) {
+            $songData['plain_lyrics'] = $lyricsData['plain_lyrics'];
+            $songData['synced_lyrics'] = $lyricsData['synced_lyrics'];
+        }
+
+        // AI guesses are marked as estimates; unavailable results remain unknown.
+        if (empty($songData['bpm']) || empty($songData['musical_key'])) {
+            $aiData = app(OpenAIService::class)->estimateBpmAndKey($title, $artist, $songData['genre'] ?: 'Pop');
+
+            if (empty($songData['bpm']) && $aiData['bpm'] !== null) {
+                $songData['bpm'] = $aiData['bpm'];
+                $songData['bpm_estimated'] = true;
+            }
+            if (empty($songData['musical_key']) && $aiData['key'] !== null) {
+                $songData['musical_key'] = $aiData['key'];
+                $songData['key_estimated'] = true;
+            }
+        }
+
+        // Spotify no longer provides previews; use a provider lookup when needed.
+        if (empty($songData['preview_url'])) {
+            $itunesResults = (new ITunesService())->search($title . ' ' . $artist, 1);
+            if (!empty($itunesResults[0]['preview_url'])) {
+                $songData['preview_url'] = $itunesResults[0]['preview_url'];
+            }
+        }
+
+        return response()->json(['song' => $songData]);
+    }
+
+    private function getProviderTrack(string $source, string $id): ?array
+    {
+        if ($source === 'spotify' && preg_match('/^[A-Za-z0-9]{22}$/', $id)) {
+            return (new SpotifyService())->getTrackDetails($id);
+        }
+
+        if ($source === 'itunes' && ctype_digit($id)) {
+            return (new ITunesService())->getTrackDetails($id);
+        }
+
+        if ($source === 'deezer' && ctype_digit($id)) {
+            return (new DeezerService())->getTrackDetailsById($id);
+        }
+
+        if ($source === 'lastfm' && preg_match('/^[a-f0-9-]{36}$/i', $id)) {
+            return (new LastFmService())->getTrackDetailsByMbid($id);
+        }
+
+        return null;
+    }
+
+    private function trustedArtworkUrl(?string $url): ?string
+    {
+        if (!$url || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        $host = strtolower($parts['host'] ?? '');
+        $allowedHosts = [
+            'i.scdn.co',
+            'itunes.apple.com',
+            'lastfm.freetls.fastly.net',
+            'lastfm-img2.akamaized.net',
+            'cdn-images.dzcdn.net',
+            'cdns-images.dzcdn.net',
+            'e-cdns-images.dzcdn.net',
+        ];
+        $allowed = in_array($host, $allowedHosts, true)
+            || str_ends_with($host, '.mzstatic.com');
+
+        return ($parts['scheme'] ?? '') === 'https'
+            && empty($parts['user'])
+            && empty($parts['pass'])
+            && (!isset($parts['port']) || $parts['port'] === 443)
+            && $allowed
+            ? $url
+            : null;
+    }
+
+    private function fetchProviderArtwork(?string $url): ?string
+    {
+        $trustedUrl = $this->trustedArtworkUrl($url);
+        if (!$trustedUrl) {
+            return null;
+        }
+
+        try {
+            $response = Http::withOptions([
+                'allow_redirects' => false,
+                'stream' => true,
+                'connect_timeout' => 2,
+            ])->timeout(5)->get($trustedUrl);
+
+            if (!$response->successful()) {
+                Log::warning('Trusted provider artwork request failed.', [
+                    'host' => parse_url($trustedUrl, PHP_URL_HOST),
+                    'status' => $response->status(),
+                ]);
+                return null;
+            }
+
+            $contentLength = (int) $response->header('Content-Length', 0);
+            if ($contentLength > 5 * 1024 * 1024) {
+                return null;
+            }
+
+            $stream = $response->toPsrResponse()->getBody();
+            $body = '';
+            while (!$stream->eof()) {
+                $remaining = (5 * 1024 * 1024 + 1) - strlen($body);
+                $body .= $stream->read(min(8192, $remaining));
+                if (strlen($body) > 5 * 1024 * 1024) {
+                    return null;
                 }
             }
 
-            // Enrich with MusicBrainz (Genre fallback)
-            if (empty($songData['genre'])) {
-                $musicbrainz = new MusicBrainzService();
-                $mbData = $musicbrainz->getTrackDetails($title, $artist);
-                if ($mbData && !empty($mbData['genre'])) {
-                    $songData['genre'] = $mbData['genre'];
-                }
+            $declaredType = strtolower(trim(explode(';', $response->header('Content-Type', ''))[0]));
+            $image = @getimagesizefromstring($body);
+            $actualType = $image['mime'] ?? null;
+            if (!$actualType || $actualType !== $declaredType || !in_array($actualType, [
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+                'image/gif',
+            ], true)) {
+                return null;
             }
 
-            // Enrich with Deezer (BPM)
-            $deezer = new DeezerService();
-            $dzData = $deezer->getTrackDetails($title, $artist);
-            if ($dzData && !empty($dzData['bpm'])) {
-                $songData['bpm'] = $dzData['bpm'];
-                $songData['bpm_estimated'] = false;
-            }
+            return 'data:' . $actualType . ';base64,' . base64_encode($body);
+        } catch (\Throwable $exception) {
+            Log::warning('Trusted provider artwork could not be fetched.', [
+                'host' => parse_url($trustedUrl, PHP_URL_HOST),
+                'exception' => $exception::class,
+            ]);
 
-            // Enrich with LRCLIB (Lyrics)
-            $lrclib = new LrcLibService();
-            $durationSeconds = $songData['duration_ms'] ? (int) round($songData['duration_ms'] / 1000) : null;
-            $lyricsData = $lrclib->getLyrics($title, $artist, $songData['album'] ?: null, $durationSeconds);
-            if ($lyricsData && !($lyricsData['instrumental'] ?? false)) {
-                $songData['plain_lyrics'] = $lyricsData['plain_lyrics'];
-                $songData['synced_lyrics'] = $lyricsData['synced_lyrics'];
-            }
-
-            // Fallback: OpenAI Estimation for BPM & Key
-            if (empty($songData['bpm']) || empty($songData['musical_key'])) {
-                $openai = new OpenAIService();
-                $aiData = $openai->estimateBpmAndKey($title, $artist, $songData['genre'] ?: 'Pop');
-                
-                if (empty($songData['bpm'])) {
-                    $songData['bpm'] = $aiData['bpm'];
-                    $songData['bpm_estimated'] = true;
-                }
-                if (empty($songData['musical_key'])) {
-                    $songData['musical_key'] = $aiData['key'];
-                    $songData['key_estimated'] = true;
-                }
-            }
-
-            // Fallback: Fetch preview_url from iTunes if missing (e.g. Spotify doesn't provide one)
-            if (empty($songData['preview_url'])) {
-                $itunes = new ITunesService();
-                $itunesResults = $itunes->search($title . ' ' . $artist, 1);
-                if (!empty($itunesResults) && !empty($itunesResults[0]['preview_url'])) {
-                    $songData['preview_url'] = $itunesResults[0]['preview_url'];
-                }
-            }
-
-            // Convert album_art to base64 to avoid CORS issues with html2canvas during export
-            if (!empty($songData['album_art']) && !str_starts_with($songData['album_art'], 'data:')) {
-                try {
-                    $response = \Illuminate\Support\Facades\Http::timeout(5)->get($songData['album_art']);
-                    if ($response->successful()) {
-                        $mimeType = $response->header('Content-Type') ?? 'image/jpeg';
-                        $base64 = base64_encode($response->body());
-                        $songData['album_art'] = "data:$mimeType;base64,$base64";
-                    }
-                } catch (\Exception $e) {
-                    // Keep original URL if fetch fails
-                }
-            }
-            
-            return $songData;
-        });
-
-        return response()->json(['song' => $song]);
+            return null;
+        }
     }
 
     /**
@@ -191,18 +296,48 @@ class SearchController extends Controller
      */
     public function logSearch(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'query' => ['nullable', 'string', 'max:255'],
+            'song' => ['nullable', 'string', 'max:255'],
+            'artist' => ['nullable', 'string', 'max:255'],
+            'source' => ['nullable', 'string', 'in:spotify,itunes,deezer,lastfm'],
+            'external_id' => ['nullable', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! is_string($value) && ! is_int($value)) {
+                    $fail('The external ID must be a string or integer.');
+                } elseif (mb_strlen((string) $value) > 128) {
+                    $fail('The external ID may not be greater than 128 characters.');
+                }
+            }],
+            'album' => ['nullable', 'string', 'max:255'],
+            'album_art' => ['nullable', 'string', 'max:2048'],
+            'duration_ms' => ['nullable', 'integer', 'min:0', 'max:86400000'],
+            'release_year' => ['nullable', 'integer', 'min:1900', 'max:2100'],
+            'results_count' => ['nullable', 'integer', 'min:0', 'max:1000'],
+        ]);
+
+        $albumArt = $validated['album_art'] ?? null;
+        if (
+            ! is_string($albumArt)
+            || filter_var($albumArt, FILTER_VALIDATE_URL) === false
+            || ! preg_match('/^https?:\/\//i', $albumArt)
+        ) {
+            $albumArt = null;
+        }
+
         SearchLog::create([
             'user_id' => Auth::id(),
-            'query' => $request->get('query', ''),
-            'selected_song' => $request->get('song'),
-            'selected_artist' => $request->get('artist'),
-            'source' => $request->get('source'),
-            'external_id' => $request->get('external_id'),
-            'album' => $request->get('album'),
-            'album_art' => $request->get('album_art'),
-            'duration_ms' => $request->get('duration_ms'),
-            'release_year' => $request->get('release_year'),
-            'results_count' => $request->get('results_count', 0),
+            'query' => $validated['query'] ?? '',
+            'selected_song' => $validated['song'] ?? null,
+            'selected_artist' => $validated['artist'] ?? null,
+            'source' => $validated['source'] ?? null,
+            'external_id' => array_key_exists('external_id', $validated) && $validated['external_id'] !== null
+                ? (string) $validated['external_id']
+                : null,
+            'album' => $validated['album'] ?? null,
+            'album_art' => $albumArt,
+            'duration_ms' => $validated['duration_ms'] ?? null,
+            'release_year' => $validated['release_year'] ?? null,
+            'results_count' => $validated['results_count'] ?? 0,
         ]);
 
         return response()->json(['logged' => true]);

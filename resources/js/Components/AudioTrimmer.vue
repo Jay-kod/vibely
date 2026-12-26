@@ -1,11 +1,12 @@
 <script setup>
 import { ref, watch, onBeforeUnmount, computed, nextTick } from 'vue';
-import { blobToBase64 } from '@/utils/audio';
+import { Link } from '@inertiajs/vue3';
 import axios from 'axios';
 
 const props = defineProps({
     previewUrl: { type: String, default: '' },
     hasSong: { type: Boolean, default: false },
+    stemLocked: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['clip-ready']);
@@ -127,6 +128,10 @@ const decodeAudio = async (arrayBuffer) => {
 };
 
 const splitStems = async () => {
+    if (props.stemLocked) {
+        splitError.value = 'AI audio stem splitting requires a Premium plan.';
+        return;
+    }
     if (isSplitting.value || !audioBuffer.value) return;
     
     isSplitting.value = true;
@@ -134,30 +139,45 @@ const splitStems = async () => {
     hasStems.value = false;
     
     try {
-        let inputAudio = null;
+        let audioFile = originalFile.value;
         if (audioSourceType.value === 'preview') {
-            // For preview URLs, fetch the audio and convert to base64
-            const res = await fetch(props.previewUrl);
-            const blob = await res.blob();
-            inputAudio = await blobToBase64(blob);
-        } else if (audioSourceType.value === 'upload' && originalFile.value) {
-            inputAudio = await blobToBase64(originalFile.value);
-        } else {
+            const response = await fetch(props.previewUrl);
+            if (!response.ok) throw new Error('Failed to download the song preview.');
+            const blob = await response.blob();
+            const extension = blob.type.includes('wav') ? 'wav'
+                : blob.type.includes('ogg') ? 'ogg'
+                    : blob.type.includes('mpeg') ? 'mp3'
+                        : 'm4a';
+            audioFile = new File([blob], `song-preview.${extension}`, {
+                type: blob.type || 'audio/mp4',
+            });
+        }
+
+        if (!audioFile) {
             throw new Error('No audio source available to split.');
         }
 
-        // Single synchronous request — server runs Spleeter locally and returns stems
-        const { data } = await axios.post(route('user.stems.split'), {
-            audio_data: inputAudio
-        }, {
-            timeout: 180000, // Allow up to 3 minutes for local processing
+        const formData = new FormData();
+        formData.append('audio', audioFile, audioFile.name);
+        const { data: job } = await axios.post(route('user.stems.split'), formData, {
+            timeout: 30000,
         });
-        
-        if (data.status === 'succeeded' && data.stems) {
-            await loadStemsFromBase64(data.stems);
-        } else {
-            throw new Error(data.error || 'Stem separation returned no results.');
+
+        let status = job;
+        const deadline = Date.now() + 180000;
+        while (['queued', 'processing'].includes(status.status)) {
+            if (Date.now() >= deadline) {
+                throw new Error('Stem separation is taking longer than expected. Please check again later.');
+            }
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            const { data } = await axios.get(job.status_url);
+            status = data;
         }
+
+        if (status.status !== 'succeeded' || !status.stems) {
+            throw new Error(status.error || 'Stem separation returned no results.');
+        }
+        await loadStemsFromUrls(status.stems);
     } catch (e) {
         splitError.value = e.response?.data?.error || e.message;
         console.error(e);
@@ -166,19 +186,19 @@ const splitStems = async () => {
     }
 };
 
-const loadStemsFromBase64 = async (stems) => {
+const loadStemsFromUrls = async (stems) => {
     const ctx = audioContext.value;
-    const decodeBase64Audio = async (dataUri) => {
-        const res = await fetch(dataUri);
-        const buf = await res.arrayBuffer();
-        return await ctx.decodeAudioData(buf);
+    const decodeStem = async (url) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('A separated stem could not be downloaded.');
+        return await ctx.decodeAudioData(await response.arrayBuffer());
     };
     
     const [vocals, bass, drums, other] = await Promise.all([
-        stems.vocals ? decodeBase64Audio(stems.vocals) : Promise.resolve(null),
-        stems.bass ? decodeBase64Audio(stems.bass) : Promise.resolve(null),
-        stems.drums ? decodeBase64Audio(stems.drums) : Promise.resolve(null),
-        stems.other ? decodeBase64Audio(stems.other) : Promise.resolve(null),
+        stems.vocals ? decodeStem(stems.vocals) : Promise.resolve(null),
+        stems.bass ? decodeStem(stems.bass) : Promise.resolve(null),
+        stems.drums ? decodeStem(stems.drums) : Promise.resolve(null),
+        stems.other ? decodeStem(stems.other) : Promise.resolve(null),
     ]);
     
     stemBuffers.value = { vocals, bass, drums, other };
@@ -631,7 +651,16 @@ onBeforeUnmount(() => {
                     <label class="text-xs font-bold text-gray-500 uppercase tracking-widest w-16">Volume</label>
                     <input type="range" v-model.number="masterVolume" min="0" max="2" step="0.05" class="flex-1 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand">
                     
+                    <Link
+                        v-if="stemLocked"
+                        :href="route('user.upgrade')"
+                        class="text-xs font-bold bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/40 hover:bg-amber-500/30 py-1.5 px-3 rounded-lg transition-colors flex items-center gap-1"
+                        title="AI stem splitting requires Premium"
+                    >
+                        🔒 AI Split (Premium)
+                    </Link>
                     <button 
+                        v-else
                         @click="splitStems" 
                         :disabled="isSplitting"
                         class="text-xs font-bold bg-purple-500 hover:bg-purple-600 text-white py-1.5 px-3 rounded-lg shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1"

@@ -16,6 +16,7 @@ class ApiKey extends Model
         'api_key',
         'status',
         'last_tested_at',
+        'last_test_message',
         'daily_calls',
         'daily_calls_reset_date',
     ];

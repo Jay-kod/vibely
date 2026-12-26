@@ -1,6 +1,17 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
+
+defineProps({
+    premiumPlan: {
+        type: Object,
+        required: true,
+    },
+    checkoutAvailable: {
+        type: Boolean,
+        default: false,
+    },
+});
 </script>
 
 <template>
@@ -9,16 +20,16 @@ import PublicLayout from '@/Layouts/PublicLayout.vue';
     <PublicLayout>
         <div class="max-w-5xl mx-auto py-20 px-6">
             <div class="text-center max-w-2xl mx-auto mb-16">
-                <h1 class="text-5xl font-black text-gray-900 dark:text-white tracking-tight mb-4">Simple, transparent pricing.</h1>
-                <p class="text-xl text-gray-500 dark:text-gray-400">Start for free. Upgrade when you go viral.</p>
+                <h1 class="text-5xl font-black text-[var(--vibely-text)] tracking-tight mb-4">Simple, transparent plans.</h1>
+                <p class="text-xl text-[var(--vibely-text-muted)]">Choose the tools that fit your music workflow.</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
                 
                 <!-- Free Tier -->
-                <div class="bg-white dark:bg-forest-card rounded-3xl p-8 border-2 border-gray-100 dark:border-forest-border shadow-sm">
-                    <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">Hobbyist</h3>
-                    <p class="text-gray-500 dark:text-gray-400 mb-6">Perfect for casual sharing.</p>
+                <div class="vibely-panel rounded-3xl p-8">
+                    <h3 class="text-2xl font-bold text-[var(--vibely-text)] mb-2">Free</h3>
+                    <p class="text-[var(--vibely-text-muted)] mb-6">For music discovery and personal creative workflows.</p>
                     <div class="mb-6">
                         <span class="text-5xl font-black text-gray-900 dark:text-white">$0</span>
                         <span class="text-gray-500 dark:text-gray-400 font-medium">/ forever</span>
@@ -26,13 +37,13 @@ import PublicLayout from '@/Layouts/PublicLayout.vue';
                     
                     <ul class="space-y-4 mb-8">
                         <li class="flex items-center gap-3 text-gray-700 dark:text-gray-300 font-medium">
-                            <span class="text-brand">✓</span> 10 Cards per day
+                            <span class="text-[var(--vibely-primary)]">✓</span> Configurable daily Card limit
                         </li>
-                        <li class="flex items-center gap-3 text-gray-700 dark:text-gray-300 font-medium">
-                            <span class="text-brand">✓</span> Standard Themes
+                        <li class="flex items-center gap-3 text-[var(--vibely-text)] font-medium">
+                            <span class="text-[var(--vibely-primary)]">✓</span> SongCard themes
                         </li>
-                        <li class="flex items-center gap-3 text-gray-700 dark:text-gray-300 font-medium">
-                            <span class="text-brand">✓</span> Basic Metadata
+                        <li class="flex items-center gap-3 text-[var(--vibely-text)] font-medium">
+                            <span class="text-[var(--vibely-primary)]">✓</span> Music discovery and workspace tools
                         </li>
                     </ul>
                     
@@ -42,36 +53,56 @@ import PublicLayout from '@/Layouts/PublicLayout.vue';
                 </div>
 
                 <!-- Premium Tier -->
-                <div class="bg-forest-dark rounded-3xl p-8 border-2 border-brand shadow-2xl relative transform md:-translate-y-4">
-                    <div class="absolute top-0 right-8 transform -translate-y-1/2 bg-brand text-forest-dark px-3 py-1 text-xs font-bold uppercase tracking-widest rounded-full">
-                        Most Popular
+                <div
+                    v-if="premiumPlan.visible"
+                    class="vibely-panel rounded-3xl p-8 border-[var(--vibely-primary)] relative transform md:-translate-y-4"
+                >
+                    <div class="absolute top-0 right-8 transform -translate-y-1/2 bg-[var(--vibely-primary)] text-black px-3 py-1 text-xs font-bold uppercase tracking-widest rounded-full">
+                        Premium
                     </div>
 
-                    <h3 class="text-2xl font-bold text-white mb-2">Creator Pro</h3>
-                    <p class="text-gray-400 mb-6">For influencers, DJs, and labels.</p>
+                    <h3 class="text-2xl font-bold text-[var(--vibely-text)] mb-2">Premium</h3>
+                    <p class="text-[var(--vibely-text-muted)] mb-6">{{ premiumPlan.description }}</p>
                     <div class="mb-6">
-                        <span class="text-5xl font-black text-white">$12</span>
-                        <span class="text-gray-400 font-medium">/ month</span>
+                        <span class="text-2xl font-black text-[var(--vibely-text)] sm:text-3xl">
+                            {{ premiumPlan.price_label || 'Pricing available on request' }}
+                        </span>
                     </div>
                     
                     <ul class="space-y-4 mb-8">
-                        <li class="flex items-center gap-3 text-white font-medium">
-                            <span class="text-brand">✓</span> Unlimited Cards
-                        </li>
-                        <li class="flex items-center gap-3 text-white font-medium">
-                            <span class="text-brand">✓</span> Premium Themes (Neon, Vinyl)
-                        </li>
-                        <li class="flex items-center gap-3 text-white font-medium">
-                            <span class="text-brand">✓</span> AI Caption Generation
-                        </li>
-                        <li class="flex items-center gap-3 text-white font-medium">
-                            <span class="text-brand">✓</span> Save Custom Colors
+                        <li
+                            v-for="feature in premiumPlan.features"
+                            :key="feature"
+                            class="flex items-center gap-3 text-[var(--vibely-text)] font-medium"
+                        >
+                            <span class="text-[var(--vibely-primary)]">✓</span> {{ feature }}
                         </li>
                     </ul>
                     
-                    <Link :href="route('user.register')" class="block w-full text-center bg-brand hover:bg-brand-hover text-forest-dark font-bold py-3 rounded-xl transition-colors shadow-lg shadow-brand/30">
-                        Get Pro
-                    </Link>
+                    <div v-if="checkoutAvailable" class="rounded-xl border border-[var(--vibely-border)] bg-[var(--vibely-surface-alt)] p-4">
+                        <p class="text-sm font-bold text-[var(--vibely-text)]">Stripe checkout available</p>
+                        <p class="mt-1 text-sm leading-6 text-[var(--vibely-text-muted)]">
+                            Cancel anytime — access remains active through the end of your billing period.
+                        </p>
+                        <Link
+                            :href="route('user.upgrade')"
+                            class="vibely-primary-button mt-4 inline-flex w-full justify-center px-4 py-3"
+                        >
+                            Upgrade to Premium
+                        </Link>
+                    </div>
+                    <div v-else class="rounded-xl border border-[var(--vibely-border)] bg-[var(--vibely-surface-alt)] p-4">
+                        <p class="text-sm font-bold text-[var(--vibely-text)]">Online checkout is not available yet</p>
+                        <p class="mt-1 text-sm leading-6 text-[var(--vibely-text-muted)]">
+                            Premium access is arranged manually. Contact us to ask about getting access.
+                        </p>
+                        <Link
+                            :href="route('contact.index')"
+                            class="vibely-primary-button mt-4 inline-flex w-full justify-center px-4 py-3"
+                        >
+                            Contact us about Premium
+                        </Link>
+                    </div>
                 </div>
 
             </div>

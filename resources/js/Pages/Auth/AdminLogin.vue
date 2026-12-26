@@ -3,8 +3,9 @@ import InputError from '@/Components/InputError.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-defineProps({
+const props = defineProps({
     status: { type: String },
+    demoCredentials: { type: Object, default: null },
 });
 
 const form = useForm({
@@ -19,10 +20,11 @@ const submit = () => {
     });
 };
 
-const fillDemoAdmin = () => {
-    form.email = 'admin@songcard.io';
-    form.password = 'password';
-    submit();
+const fillDemoLogin = () => {
+    if (!props.demoCredentials) return;
+
+    form.email = props.demoCredentials.email;
+    form.password = props.demoCredentials.password;
 };
 
 const showPassword = ref(false);
@@ -50,39 +52,12 @@ const showPassword = ref(false);
                 </div>
 
                 <h1 class="text-4xl font-black text-white mb-3 tracking-tight">Admin Console</h1>
-                <p class="text-blue-200/60 text-lg mb-12 leading-relaxed">Secure access to the SongCard management dashboard.</p>
-
-                <!-- System Status Mock -->
-                <div class="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-6 text-left space-y-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
-                        <span class="text-sm text-slate-400">System Status: <span class="text-emerald-400 font-bold">Operational</span></span>
-                    </div>
-                    <div class="border-t border-slate-700/50"></div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <div class="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Uptime</div>
-                            <div class="text-white font-mono font-bold">99.9%</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Version</div>
-                            <div class="text-white font-mono font-bold">v2.1.0</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">API Health</div>
-                            <div class="text-emerald-400 font-mono font-bold">Active</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Region</div>
-                            <div class="text-white font-mono font-bold">EU-West</div>
-                        </div>
-                    </div>
-                </div>
+                <p class="text-blue-200/60 text-lg mb-12 leading-relaxed">Secure access to the Vibely management dashboard.</p>
             </div>
 
             <!-- Bottom bar -->
             <div class="absolute bottom-0 left-0 w-full p-6 text-center">
-                <p class="text-slate-600 text-xs">&copy; 2026 SongCard — Protected Area</p>
+                <p class="text-slate-600 text-xs">&copy; 2026 Vibely — Protected Area</p>
             </div>
         </div>
 
@@ -97,7 +72,7 @@ const showPassword = ref(false);
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"></path>
                         </svg>
                     </div>
-                    <span class="font-black text-xl text-white">SongCard <span class="text-blue-400">Admin</span></span>
+                    <span class="font-black text-xl text-white">Vibely <span class="text-blue-400">Admin</span></span>
                 </div>
 
                 <div class="mb-8">
@@ -111,6 +86,19 @@ const showPassword = ref(false);
 
                 <div v-if="status" class="mb-4 text-sm font-medium text-blue-400">
                     {{ status }}
+                </div>
+
+                <div v-if="demoCredentials" class="mb-5 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 text-sm text-slate-300">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="font-bold text-white">Local demo admin</p>
+                            <p class="mt-1">Email: {{ demoCredentials.email }}</p>
+                            <p>Password: {{ demoCredentials.password }}</p>
+                        </div>
+                        <button type="button" class="shrink-0 rounded-lg border border-blue-500/30 px-3 py-2 text-xs font-bold text-blue-300 hover:bg-blue-500/10" @click="fillDemoLogin">
+                            Fill login
+                        </button>
+                    </div>
                 </div>
 
                 <form @submit.prevent="submit" class="space-y-5">
@@ -128,7 +116,7 @@ const showPassword = ref(false);
                                 autofocus
                                 autocomplete="username"
                                 class="w-full pl-12 pr-4 py-3.5 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-                                placeholder="admin@songcard.io"
+                                placeholder="admin@example.com"
                             />
                         </div>
                         <InputError class="mt-2" :message="form.errors.email" />
@@ -149,7 +137,7 @@ const showPassword = ref(false);
                                 class="w-full pl-12 pr-12 py-3.5 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
                                 placeholder="••••••••"
                             />
-                            <button type="button" @click="showPassword = !showPassword" class="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-500 hover:text-slate-300 transition-colors">
+                            <button type="button" @click="showPassword = !showPassword" :aria-label="showPassword ? 'Hide password' : 'Show password'" :aria-pressed="showPassword" class="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-500 hover:text-slate-300 transition-colors">
                                 <svg v-if="!showPassword" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                                 <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                             </button>
@@ -175,16 +163,10 @@ const showPassword = ref(false);
                     </button>
                 </form>
 
-                <!-- Demo Login Section -->
-                <div class="mt-8 pt-6 border-t border-slate-800">
-                    <div class="flex flex-col items-center gap-3">
-                        <span class="text-xs text-slate-600 uppercase font-bold tracking-wider">System Testing</span>
-                        <button @click="fillDemoAdmin" type="button" class="w-full px-4 py-3 bg-slate-800/50 hover:bg-slate-700/50 text-blue-400 border border-slate-700 rounded-xl text-sm font-bold transition-all hover:border-blue-500/30 flex items-center justify-center gap-2">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                            <span>Quick Admin Login</span>
-                            <span class="font-normal text-slate-500 text-xs">(admin@songcard.io)</span>
-                        </button>
-                    </div>
+                <div class="mt-4 text-center">
+                    <a :href="route('admin.password.request')" class="text-sm text-slate-500 hover:text-blue-400 transition-colors">
+                        Forgot your password?
+                    </a>
                 </div>
 
                 <!-- Back to user login -->
